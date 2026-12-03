@@ -217,6 +217,33 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
 .amt2 small{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
 .todaybtn{position:fixed;right:max(18px,calc(50% - 250px));bottom:104px;z-index:6;background:var(--brand-d);color:#fff;border-radius:22px;padding:12px 18px;font-weight:700;box-shadow:var(--shadow)}
 .virt{opacity:.62}
+/* ---------- PC表示（広い画面） ---------- */
+@media (min-width:1000px){
+  html,body{padding-top:0}
+  #app{max-width:1220px;margin:0 auto;padding:22px 32px 60px 268px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+  #app>.top,#app>.hero,#app>.sum,#app>.actions,#app>.banner,#app>.pagehead,#app>p,#app>.menu,#app>.mnav{grid-column:1/-1}
+  body[data-tab=tx] #app,body[data-tab=more] #app{grid-template-columns:minmax(0,820px);justify-content:center}
+  body[data-tab=tx] #app>*,body[data-tab=more] #app>*{grid-column:1/-1}
+  #app>.sum{max-width:760px;width:100%;justify-self:center}
+  .hero{padding:12px 0 8px}
+  .hn{font-size:68px}
+  .tabbar{left:0;top:0;bottom:0;transform:none;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:76px 14px 20px;border-radius:0;background:var(--card);backdrop-filter:none;box-shadow:1px 0 0 var(--line)}
+  .tabbar::before{content:"マイ出費ボード";position:absolute;top:26px;left:26px;font-weight:800;font-size:17px;color:var(--brand-d)}
+  .tabbar button{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:15px;border-radius:14px}
+  .tabbar button svg{width:22px;height:22px}
+  .tabbar button:hover{background:var(--chip)}
+  .tabbar button.add{order:-1;flex:0 0 auto;justify-content:center;background:var(--brand);color:#fff;margin-bottom:10px;font-weight:700}
+  .tabbar button.add svg{width:22px!important;height:22px!important;stroke:#fff}
+  .tabbar button.add::after{content:"記録を追加"}
+  .tabbar button.add:hover{background:var(--brand-d)}
+  .todaybtn{right:40px;bottom:30px}
+  #toast{bottom:30px;left:calc(50% + 116px)}
+  #sheets .wrap{justify-content:center;align-items:center;padding:24px}
+  .sheet{max-width:600px;border-radius:26px;max-height:92%}
+  .sheet.tall{height:min(92%,880px)}
+  .li:hover,.arow:hover,.row:hover,.tplb:hover{filter:brightness(.97)}
+  .tplb:hover{background:color-mix(in srgb,var(--chip) 85%,var(--brand))}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -768,7 +795,7 @@ function picify(root){
 }
 function render(){
   const app=$('#app'); if(!app) return;
-  document.body.classList.toggle('home',UI.tab==='home'||UI.tab==='tx');
+  document.body.classList.toggle('home',UI.tab==='home'||UI.tab==='tx'); document.body.dataset.tab=UI.tab;
   const page=UI.tab==='tx'?pageTx():UI.tab==='auto'?pageAuto():UI.tab==='more'?pageMore():pageHome();
   const y=window.scrollY;
   app.innerHTML=page+tabbar(); picify(app);
@@ -1251,6 +1278,7 @@ function syncSheet(){
   </div><div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
 }
 window.addEventListener('online',()=>syncNow());
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stack.length&&document.getElementById('dlg').hidden){closeSheet();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 
