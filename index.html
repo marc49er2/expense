@@ -706,6 +706,7 @@ function pageMore(){
   ${it('dataSheet','💾','データの書き出し・読み込み','バックアップ、他の端末への移行')}
   ${it('pendSheet','✅','確認待ちの予定','定期記録の確定')}
   ${S.sampleOn?it('clearSample','🧹','サンプルデータを削除','動作確認用のデータを消す'):''}
+  ${it('hardReload','🔄','最新版に更新','アプリが古いままのときに押す（データは消えません）')}
   ${it('resetAll','⚠️','すべて初期化','全データを削除して最初から')}</section>`;
 }
 
@@ -1029,6 +1030,11 @@ function applyRange(){stack=[];render();renderSheets();}
 /* ---------- イベント ---------- */
 const A={
   tplAll(){UI.tplAll=!UI.tplAll;render();},
+  async hardReload(){
+    try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}catch(e){}
+    try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}catch(e){}
+    location.replace(location.pathname+'?r='+Date.now());
+  },
   tab(el){UI.tab=el.dataset.v;UI.limit=60;render();window.scrollTo(0,0);if(UI.tab==='tx'&&UI.month===todayStr().slice(0,7))setTimeout(()=>A.goToday(),40);},
   fab(){const d=blankDraft('tx');const sel=S.sel.length===1?S.sel[0]:null;if(sel)d.acc=sel;openForm(d);},
   cmode(el){UI.cmode=el.dataset.v;render();}, cunit(el){UI.cunit=el.dataset.v;render();}, chartk(el){UI.chart=el.dataset.v;render();},
@@ -1246,7 +1252,7 @@ function syncSheet(){
 }
 window.addEventListener('online',()=>syncNow());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 
 /* 起動 */
 S=load();
