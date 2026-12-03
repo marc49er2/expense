@@ -217,6 +217,7 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
 .amt2 small{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
 .todaybtn{position:fixed;right:max(18px,calc(50% - 250px));bottom:104px;z-index:6;background:var(--brand-d);color:#fff;border-radius:22px;padding:12px 18px;font-weight:700;box-shadow:var(--shadow)}
 .virt{opacity:.62}
+.hd,.cards,.col{display:contents}
 /* ---------- PC表示（広い画面） ---------- */
 @media (min-width:1000px){
   html,body{padding-top:0}
@@ -236,6 +237,27 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
   .tabbar button.add svg{width:22px!important;height:22px!important;stroke:#fff}
   .tabbar button.add::after{content:"記録を追加"}
   .tabbar button.add:hover{background:var(--brand-d)}
+
+  /* ホーム: 1画面に収める */
+  body[data-tab=home] #app{display:flex;flex-direction:column;align-items:stretch;height:100vh;max-width:none;padding:12px 24px 12px 256px;overflow:hidden}
+  .hd{display:grid!important;grid-template-columns:auto 1fr;grid-template-areas:"top actions" "hero sum";column-gap:24px;row-gap:2px;align-items:center;flex:0 0 auto}
+  .hd .top{grid-area:top;justify-content:flex-start}
+  .hd .actions{grid-area:actions;display:flex;gap:8px;justify-content:flex-end;margin:0}
+  .hd .hero{grid-area:hero;text-align:left;padding:0}
+  .hd .hero .hl{font-size:13px}
+  .hd .hn{font-size:54px;line-height:1.05}
+  .hd .hero .pill.period{margin-top:4px;padding:6px 14px;font-size:14px}
+  .hd .sum{grid-area:sum;margin:0;justify-self:end;width:min(560px,100%);padding:12px 8px}
+  .hd .pill{padding:7px 14px;font-size:14px}
+  body[data-tab=home] .banner{flex:0 0 auto;margin:8px 0 0;padding:8px 14px}
+  .cards{display:grid!important;flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:12px}
+  .col{display:flex!important;flex-direction:column;gap:14px;min-height:0}
+  .col>.card{margin:0;overflow:auto;padding:14px}
+  .col>.card:first-child{flex:0 1 auto;max-height:55%}
+  .col>.card:last-child{flex:1 1 0;min-height:0}
+  .col>.card{width:100%}
+  .col .chart svg{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+  .cards .tpls{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .todaybtn{right:40px;bottom:30px}
   #toast{bottom:30px;left:calc(50% + 116px)}
   #sheets .wrap{justify-content:center;align-items:center;padding:24px}
@@ -627,17 +649,17 @@ function pageHome(){
   const rules=S.rules.filter(x=>ids.includes(x.acc));
   const tpls=S.templates;
   return `
-  <div class="top"><button class="pill" data-act="accSheet">👤 ${ids.length} アカウント</button><button class="pill" data-act="periodSheet" aria-label="期間を選ぶ">📅</button></div>
+  <div class="hd"><div class="top"><button class="pill" data-act="accSheet">👤 ${ids.length} アカウント</button><button class="pill" data-act="periodSheet" aria-label="期間を選ぶ">📅</button></div>
   <div class="hero"><div class="hl">今日の残高</div><div class="hn ${total<0?'neg':''}"><span class="yen">¥</span>${total<0?'-':''}${Math.abs(total).toLocaleString('ja-JP')}</div>
     <button class="pill dark period" data-act="periodSheet">📅 ${r.label}</button></div>
   <div class="card sum"><div><small>入金</small><b>${yen(st.in)}</b></div><div><small>出金</small><b class="neg">${yen(st.out)}</b></div><div><small>合計</small><b class="${st.in-st.out<0?'neg':''}">${yen(st.in-st.out)}</b></div></div>
-  <div class="actions"><button class="pill" data-act="tab" data-v="more">⚙ 設定</button><button class="pill" data-act="dataSheet">⤓ 読み込み</button><button class="pill" data-act="dataSheet">⤒ 書き出し</button></div>
+  <div class="actions"><button class="pill" data-act="tab" data-v="more">⚙ 設定</button><button class="pill" data-act="dataSheet">⤓ 読み込み</button><button class="pill" data-act="dataSheet">⤒ 書き出し</button></div></div>
   ${S.sampleOn?`<div class="banner sample"><span>サンプルデータが入っています。実際の記録を始める前に削除してね。</span><button data-act="clearSample">削除</button></div>`:''}
   ${pend?`<div class="banner"><span>確認待ちの予定が ${pend} 件あります</span><button data-act="pendSheet">確認</button></div>`:''}
-  <section class="card"><h2><span>定型</span><span class="hint">タップで記録 / 長押しで調整</span></h2>${tpls.length?`<div class="tpls">${(UI.tplAll?tpls:tpls.slice(0,9)).map(tplChip).join('')}</div>${tpls.length>9?`<button class="btn ghost block" style="margin-top:8px" data-act="tplAll">${UI.tplAll?'たたむ':'すべて表示（'+tpls.length+'件）'}</button>`:''}`:'<p class="empty">入力画面の「定型にも保存」で、よくある出費を登録できます</p>'}</section>
+  <div class="cards"><div class="col"><section class="card"><h2><span>定型</span><span class="hint">タップで記録 / 長押しで調整</span></h2>${tpls.length?`<div class="tpls">${(UI.tplAll?tpls:tpls.slice(0,9)).map(tplChip).join('')}</div>${tpls.length>9?`<button class="btn ghost block" style="margin-top:8px" data-act="tplAll">${UI.tplAll?'たたむ':'すべて表示（'+tpls.length+'件）'}</button>`:''}`:'<p class="empty">入力画面の「定型にも保存」で、よくある出費を登録できます</p>'}</section>
   <section class="card"><h2><button class="more" data-act="tab" data-v="auto">定期的な <span aria-hidden="true">›</span></button></h2>${rules.length?rules.slice(0,4).map(x=>ruleRow(x,false)).join('')+(rules.length>4?`<button class="btn ghost block" style="margin-top:8px" data-act="tab" data-v="auto">すべて見る（${rules.length}件）</button>`:''):'<p class="empty">定期入金・定期支出はまだありません</p>'}</section>
-  ${catCard(st)}
-  ${chartCard(r,ids)}`;
+  </div><div class="col">${catCard(st)}
+  ${chartCard(r,ids)}</div></div>`;
 }
 function shiftMonth(s,n){const [y,m]=s.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+n,1));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1);}
 function txTitle(t){
