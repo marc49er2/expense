@@ -856,7 +856,7 @@ function defRepeat(date,kind){
 }
 function repeatFromRule(r){return {freq:r.freq,interval:r.interval,weekdays:[...(r.weekdays||[])],monthMode:r.monthMode||'date',monthDay:r.monthDay,nth:r.nth,nthWeekday:r.nthWeekday,month:r.month,start:r.start,end:r.end||'',auto:!!r.auto};}
 function draftFromRule(r){return {...blankDraft('rule'),id:null,ruleId:r.id,acc:r.acc,kind:r.amount<0?'out':'in',amt:String(Math.abs(r.amount)),name:r.name||'',cat:r.cat,sub:r.sub,labels:[...(r.labels||[])],memo:r.memo||'',repeat:repeatFromRule(r),lastGen:r.lastGen,sample:r.sample};}
-function openForm(d){draft=d;stack=stack.filter(s=>s.name!=='form');openSheet('form',true);}
+function openForm(d){draft=d;stack=stack.filter(s=>s.name!=='form');openSheet('form',true);if(!d.id&&!d.ruleId){const i=$('#f-amt');if(i){i.focus({preventScroll:true});}}}
 
 function formSheet(){
   const D=draft, a=accById(D.acc), col=accColor(), cat=catById(D.cat), sub=cat&&cat.subs.find(s=>s.id===D.sub), to=accById(D.to);
@@ -869,7 +869,7 @@ function formSheet(){
   const seg=(editing&&D.xid)?'':`<div class="seg">${kinds.map(([k,l])=>`<button class="${D.kind===k?'on':''}" data-act="kind" data-v="${k}">${l}</button>`).join('')}</div>`;
   return `<div class="sheet tall" style="--hc:${col}" role="dialog" aria-label="${title}">
   <div class="sh" style="background:${col}"><div class="frow"><button class="accchip" data-act="pickAcc">${a?esc(a.name):'アカウントを選択'} ▾</button>${seg}</div>
-    <div class="amtl">${title}${isTpl?' ・ 金額は空でもOK（都度入力）':''}</div>
+    ${(isTx&&!editing)?'':`<div class="amtl">${title}${isTpl?' ・ 金額は空でもOK（都度入力）':''}</div>`}
     <div class="amt"><span>¥</span><input id="f-amt" type="text" inputmode="numeric" autocomplete="off" placeholder="0" data-d="amt" value="${esc(D.amt)}" aria-label="金額"></div></div>
   <div class="sb">
     ${isX?`<button class="row" data-act="pickTo"><span class="ri">➡️</span><div class="rb"><small class="k">転送先</small>${to?esc(to.name):'<span style="color:var(--sub)">選択してください</span>'}</div><span class="chev">›</span></button>`:''}
