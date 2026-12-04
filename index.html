@@ -78,7 +78,11 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 .tpls .tplb{min-width:0}
 .tplb>div{min-width:0}
 .tplb span,.tplb small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ib.mv{width:34px;height:34px;font-size:13px}
+.ib.mv{width:32px;height:32px;font-size:13px;flex:none}
+.grip{flex:none;width:30px;text-align:center;font-size:22px;color:var(--sub);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.sublist{margin-left:34px;border-left:2px solid var(--line);padding-left:6px}
+[data-item].dragging{position:relative;z-index:5;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.22);border-radius:14px}
+[data-item]{touch-action:pan-y}
 .ib.mv[disabled]{opacity:.25}
 .pic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .ic .pic{width:22px;height:22px}
@@ -908,10 +912,13 @@ function repeatSheet(){
 
 /* カテゴリ選択 */
 function catSortBody(){
+  const exp=(CP&&CP.exp)||{};
   const mv=(act,cid,id,i,n)=>`<button class="ib mv" data-act="${act}" data-cid="${cid}" data-id="${id}" data-dir="-1" ${i===0?'disabled':''} aria-label="上へ">▲</button><button class="ib mv" data-act="${act}" data-cid="${cid}" data-id="${id}" data-dir="1" ${i===n-1?'disabled':''} aria-label="下へ">▼</button>`;
-  return `<div class="sb"><p class="hint">▲▼で並べ替えられます。終わったら右上の「完了」。</p>${S.categories.map((c,i)=>
-    `<div class="li"><span class="ic" style="--c:${c.color}">${c.icon}</span><span class="mid"><b>${esc(c.name)}</b></span>${mv('mvCat',c.id,c.id,i,S.categories.length)}</div>`+
-    c.subs.map((x,j)=>`<div class="li" style="padding-left:46px"><span class="mid" style="color:var(--sub)">${esc(x.name)}</span>${mv('mvSub',c.id,x.id,j,c.subs.length)}</div>`).join('')).join('')}</div>`;
+  const grip='<span class="grip" data-drag aria-label="ドラッグで移動" role="img">⠿</span>';
+  return `<div class="sb"><p class="hint">左の「⠿」を押したまま動かすと並べ替えられます。▲▼でも動かせます。▸でサブカテゴリを開きます。</p>
+  <div data-list="cat">${S.categories.map((c,i)=>
+    `<div data-item data-id="${c.id}"><div class="li">${grip}<span class="ic" style="--c:${c.color}">${c.icon}</span><span class="mid"><b>${esc(c.name)}</b>${c.subs.length?`<small>サブ ${c.subs.length}件</small>`:''}</span>${c.subs.length?`<button class="ib mv" data-act="catExp" data-id="${c.id}" aria-label="サブカテゴリを${exp[c.id]?'閉じる':'開く'}">${exp[c.id]?'▾':'▸'}</button>`:''}${mv('mvCat',c.id,c.id,i,S.categories.length)}</div>`+
+    (exp[c.id]?`<div data-list="sub" class="sublist">${c.subs.map((x,j)=>`<div data-item data-id="${x.id}"><div class="li">${grip}<span class="mid" style="color:var(--sub)">${esc(x.name)}</span>${mv('mvSub',c.id,x.id,j,c.subs.length)}</div></div>`).join('')}</div>`:'')+`</div>`).join('')}</div></div>`;
 }
 function catSheet(){
   const open=CP&&CP.open?catById(CP.open):null;
@@ -1151,6 +1158,7 @@ const A={
   async newLab(){const n=await ask('新しいラベル','',{ph:'例: 🚙NWGN'});if(!n)return;const l={id:uid(),name:n};S.labels.push(l);draft.labels.push(l.id);commit();},
   pickCat(){CP={open:draft.cat};openSheet('cat',true);},
   catSort(){CP.sort=!CP.sort;renderSheets();},
+  catExp(el){CP.exp=CP.exp||{};CP.exp[el.dataset.id]=!CP.exp[el.dataset.id];renderSheets();},
   mvCat(el){const a=S.categories,i=a.findIndex(c=>c.id===el.dataset.id),j=i+Number(el.dataset.dir);if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit();},
   mvSub(el){const c=catById(el.dataset.cid);if(!c)return;const a=c.subs,i=a.findIndex(x=>x.id===el.dataset.id),j=i+Number(el.dataset.dir);if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit();},
   catPick(el){const c=catById(el.dataset.id);if(!c)return;if(c.subs.length){CP.open=c.id;renderSheets();}else{draft.cat=c.id;draft.sub=null;stack.pop();renderSheets();}},
@@ -1314,6 +1322,38 @@ window.addEventListener('online',()=>syncNow());
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stack.length&&document.getElementById('dlg').hidden){closeSheet();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
+
+
+/* ---------- ドラッグで並べ替え ---------- */
+(function(){
+  let D=null;
+  document.addEventListener('pointerdown',e=>{
+    const g=e.target.closest&&e.target.closest('[data-drag]'); if(!g)return;
+    const item=g.closest('[data-item]'), list=item&&item.parentElement; if(!list)return;
+    e.preventDefault(); try{g.setPointerCapture(e.pointerId);}catch(_){}
+    D={g,item,list,y0:e.clientY,id:e.pointerId,sb:item.closest('.sb')}; item.classList.add('dragging');
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!D||e.pointerId!==D.id)return;
+    const {item,list,sb}=D;
+    if(sb){const r=sb.getBoundingClientRect(); if(e.clientY<r.top+50)sb.scrollTop-=10; else if(e.clientY>r.bottom-50)sb.scrollTop+=10;}
+    item.style.transform='translateY('+(e.clientY-D.y0)+'px)';
+    const ir=item.getBoundingClientRect(), mid=ir.top+ir.height/2;
+    const sib=[...list.children].filter(c=>c.hasAttribute('data-item'));
+    const k=sib.indexOf(item), nx=sib[k+1], pv=sib[k-1];
+    if(nx){const r=nx.getBoundingClientRect(); if(mid>r.top+r.height/2){const h=r.height; list.insertBefore(nx,item); D.y0+=h; item.style.transform='translateY('+(e.clientY-D.y0)+'px)'; return;}}
+    if(pv){const r=pv.getBoundingClientRect(); if(mid<r.top+r.height/2){const h=r.height; list.insertBefore(item,pv); D.y0-=h; item.style.transform='translateY('+(e.clientY-D.y0)+'px)';}}
+  });
+  const end=e=>{
+    if(!D||e.pointerId!==D.id)return;
+    const {item,list}=D; D=null; item.classList.remove('dragging'); item.style.transform='';
+    const ids=[...list.children].filter(c=>c.hasAttribute('data-item')).map(c=>c.dataset.id);
+    if(list.dataset.list==='cat'){ S.categories.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); }
+    else{ const grp=list.previousElementSibling; const cid=grp&&grp.querySelector('[data-act=mvSub]')&&grp.querySelector('[data-act=mvSub]').dataset.cid||list.querySelector('[data-act=mvSub]').dataset.cid; const c=catById(cid); if(c)c.subs.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); }
+    commit();
+  };
+  document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
+})();
 
 /* 起動 */
 S=load();
