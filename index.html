@@ -1292,12 +1292,50 @@ const A={
   async doImport(){
     const txt=$('#imp').value.trim();if(!txt){toast('データを貼り付けてください');return;}
     if(txt[0]!=='{'&&/#アカウント|日付,時間/.test(txt)){mbPrepare(txt);return;}
+    if(/^日付\tアカウント\tカテゴリ/.test(txt)){sheetCatApply(txt);return;}
     let o;try{o=JSON.parse(txt);}catch(e){toast('データの形式が正しくありません');return;}
     if(!o||o.v!==1||!Array.isArray(o.accounts)||!Array.isArray(o.txs)){toast('このアプリの書き出しデータではありません');return;}
     if(!(await sure('現在のデータを読み込んだデータで置き換えます。')))return;
     S=o;stack=[];commit();toast('読み込みました');
   }
 };
+/* スプレッドシート「取引」タブをコピペ → カテゴリ・サブだけ反映 */
+async function sheetCatApply(txt){
+  const rows=txt.split(/\r?\n/).slice(1).map(l=>l.split('\t')).filter(c=>c.length>=8);
+  const accN=id=>(accById(id)||{}).name||'';
+  const num=v=>Number(String(v).replace(/[^\d-]/g,''))||0;
+  const groups={};
+  for(const t of S.txs){const k=t.date+'|'+accN(t.acc)+'|'+t.amount+'|'+(t.name||'');(groups[k]=groups[k]||[]).push(t);}
+  const used={}, plan=[]; let miss=0;
+  for(const c of rows){
+    const k=c[0].trim()+'|'+c[1].trim()+'|'+num(c[7])+'|'+(c[4]||'').trim();
+    const g=groups[k], i=used[k]||0;
+    if(!g||i>=g.length){miss++;continue;}
+    used[k]=i+1; plan.push([g[i],(c[2]||'').trim(),(c[3]||'').trim()]);
+  }
+  const newC=new Set(), newS=new Set(), todo=[];
+  for(const [t,cn,sn] of plan){
+    const c=cn?S.categories.find(x=>x.name===cn):null;
+    const sb=c&&sn?c.subs.find(x=>x.name===sn):null;
+    const curC=t.cat||null, curS=t.sub||null;
+    const wantC=cn?(c?c.id:'?'):null, wantS=sn?(sb?sb.id:'?'):null;
+    if(cn&&!c)newC.add(cn); if(cn&&sn&&!sb)newS.add(cn+'›'+sn);
+    if(wantC==='?'||wantS==='?'||wantC!==curC||wantS!==curS) todo.push([t,cn,sn]);
+  }
+  if(!todo.length){toast('カテゴリの違いはありませんでした');return;}
+  const extra=(newC.size||newS.size)?`（新しいカテゴリ／サブ: ${[...newC,...newS].join('、')}）`:'';
+  if(!(await sure(`${todo.length}件の取引のカテゴリを、シートの内容に更新します${extra}。${miss?`\n見つからない行が${miss}件あります（スキップ）。`:''}`,'更新する','やめる')))return;
+  for(const [t,cn,sn] of todo){
+    if(!cn){t.cat=null;t.sub=null;continue;}
+    let c=S.categories.find(x=>x.name===cn);
+    if(!c){const st=CAT_STYLE[cn]||['🏷️','#9aa3b2'];c={id:uid(),name:cn,icon:st[0],color:st[1],subs:[]};S.categories.push(c);}
+    t.cat=c.id;
+    if(!sn){t.sub=null;continue;}
+    let sb=c.subs.find(x=>x.name===sn); if(!sb){sb={id:uid(),name:sn};c.subs.push(sb);}
+    t.sub=sb.id;
+  }
+  stack=[];commit();toast(todo.length+'件を更新しました');
+}
 function D_rep(){return draft.repeat&&draft.repeat.freq?{...draft.repeat,weekdays:[...draft.repeat.weekdays]}:{...defRepeat(draft.date,draft.kind),freq:''};}
 
 document.addEventListener('click',e=>{
