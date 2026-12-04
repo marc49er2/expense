@@ -78,6 +78,8 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 .tpls .tplb{min-width:0}
 .tplb>div{min-width:0}
 .tplb span,.tplb small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib.mv{width:34px;height:34px;font-size:13px}
+.ib.mv[disabled]{opacity:.25}
 .pic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .ic .pic{width:22px;height:22px}
 .dl .ic .pic{width:19px;height:19px}
@@ -840,7 +842,7 @@ const accColor=()=>{const a=draft&&accById(draft.acc);return a?a.color:'#3d7be6'
 /* 入力フォーム */
 function blankDraft(mode){
   const d=todayStr();
-  return {mode,id:null,ruleId:null,to:null,xid:null,acc:S.accounts[0]&&S.accounts[0].id,kind:'out',amt:'',name:'',cat:null,sub:null,date:d,paid:true,labels:[],memo:'',repeat:null,saveTpl:false,showDate:false};
+  return {mode,id:null,ruleId:null,to:null,xid:null,acc:(S.accounts.find(a=>a.name==='生活費')||S.accounts[0]||{}).id,kind:'out',amt:'',name:'',cat:null,sub:null,date:d,paid:true,labels:[],memo:'',repeat:null,saveTpl:false,showDate:false};
 }
 function draftFromTx(t){return {...blankDraft('tx'),id:t.id,ruleId:t.ruleId||null,acc:t.acc,kind:t.amount<0?'out':'in',amt:String(Math.abs(t.amount)),name:t.name||'',cat:t.cat,sub:t.sub,date:t.date,paid:t.paid,labels:[...(t.labels||[])],memo:t.memo||'',open:!!t.open,xid:t.xid||null};}
 function draftFromTpl(t,mode){return {...blankDraft(mode||'tpl'),id:mode==='tx'?null:t.id,acc:t.acc,kind:t.kind,amt:t.amount?String(t.amount):'',name:t.name,cat:t.cat,sub:t.sub,labels:[...(t.labels||[])],memo:t.memo||''};}
@@ -905,12 +907,18 @@ function repeatSheet(){
 }
 
 /* カテゴリ選択 */
+function catSortBody(){
+  const mv=(act,cid,id,i,n)=>`<button class="ib mv" data-act="${act}" data-cid="${cid}" data-id="${id}" data-dir="-1" ${i===0?'disabled':''} aria-label="上へ">▲</button><button class="ib mv" data-act="${act}" data-cid="${cid}" data-id="${id}" data-dir="1" ${i===n-1?'disabled':''} aria-label="下へ">▼</button>`;
+  return `<div class="sb"><p class="hint">▲▼で並べ替えられます。終わったら右上の「完了」。</p>${S.categories.map((c,i)=>
+    `<div class="li"><span class="ic" style="--c:${c.color}">${c.icon}</span><span class="mid"><b>${esc(c.name)}</b></span>${mv('mvCat',c.id,c.id,i,S.categories.length)}</div>`+
+    c.subs.map((x,j)=>`<div class="li" style="padding-left:46px"><span class="mid" style="color:var(--sub)">${esc(x.name)}</span>${mv('mvSub',c.id,x.id,j,c.subs.length)}</div>`).join('')).join('')}</div>`;
+}
 function catSheet(){
   const open=CP&&CP.open?catById(CP.open):null;
-  return `<div class="sheet tall"><div class="sh" style="padding:14px 16px 20px"><div class="frow"><button class="ib" style="background:rgba(255,255,255,.25);color:#fff" data-act="catAdd" aria-label="カテゴリを追加">＋</button><h3 style="font-size:18px">カテゴリ</h3><button class="ib" style="background:rgba(255,255,255,.25);color:#fff" data-act="cancel" aria-label="閉じる">✕</button></div></div>
-  <div class="sb"><div class="grid">${S.categories.map(c=>`<button class="gc" data-act="catPick" data-id="${c.id}"><i style="--c:${c.color}">${c.icon}${draft.cat===c.id?'<b>✓</b>':''}</i>${esc(c.name)}</button>`).join('')}</div>
+  return `<div class="sheet tall"><div class="sh" style="padding:14px 16px 20px"><div class="frow"><button class="ib" style="background:rgba(255,255,255,.25);color:#fff" data-act="catAdd" aria-label="カテゴリを追加">＋</button><h3 style="font-size:18px">カテゴリ</h3><button class="ib" style="background:rgba(255,255,255,.25);color:#fff;width:auto;padding:0 14px;font-size:14px;font-weight:700" data-act="catSort">${CP&&CP.sort?'完了':'⇅ 並べ替え'}</button><button class="ib" style="background:rgba(255,255,255,.25);color:#fff" data-act="cancel" aria-label="閉じる">✕</button></div></div>
+  ${CP&&CP.sort?catSortBody():`<div class="sb"><div class="grid">${S.categories.map(c=>`<button class="gc" data-act="catPick" data-id="${c.id}"><i style="--c:${c.color}">${c.icon}${draft.cat===c.id?'<b>✓</b>':''}</i>${esc(c.name)}</button>`).join('')}</div>
   ${open?`<div class="dh">${esc(open.name)}</div><div class="subs">${open.subs.map(s=>`<button class="${draft.sub===s.id&&draft.cat===open.id?'on':''}" data-act="subPick" data-id="${s.id}">${esc(s.name)}</button>`).join('')}<button data-act="subPick" data-id="">特定のサブカテゴリなし</button><button data-act="subAdd" style="color:var(--brand)">＋ サブカテゴリを追加</button></div>`:''}
-  <button class="btn ghost block" style="margin:6px 0" data-act="catClear">カテゴリを外す</button></div></div>`;
+  <button class="btn ghost block" style="margin:6px 0" data-act="catClear">カテゴリを外す</button></div>`}</div>`;
 }
 let pickMode='from', MB=null;
 function pickAccSheet(){
@@ -1142,6 +1150,9 @@ const A={
   togLab(el){const id=el.dataset.id,i=draft.labels.indexOf(id);i>=0?draft.labels.splice(i,1):draft.labels.push(id);renderSheets();},
   async newLab(){const n=await ask('新しいラベル','',{ph:'例: 🚙NWGN'});if(!n)return;const l={id:uid(),name:n};S.labels.push(l);draft.labels.push(l.id);commit();},
   pickCat(){CP={open:draft.cat};openSheet('cat',true);},
+  catSort(){CP.sort=!CP.sort;renderSheets();},
+  mvCat(el){const a=S.categories,i=a.findIndex(c=>c.id===el.dataset.id),j=i+Number(el.dataset.dir);if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit();},
+  mvSub(el){const c=catById(el.dataset.cid);if(!c)return;const a=c.subs,i=a.findIndex(x=>x.id===el.dataset.id),j=i+Number(el.dataset.dir);if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit();},
   catPick(el){const c=catById(el.dataset.id);if(!c)return;if(c.subs.length){CP.open=c.id;renderSheets();}else{draft.cat=c.id;draft.sub=null;stack.pop();renderSheets();}},
   subPick(el){draft.cat=CP.open;draft.sub=el.dataset.id||null;stack.pop();renderSheets();},
   catClear(){draft.cat=null;draft.sub=null;stack.pop();renderSheets();},
