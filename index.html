@@ -952,12 +952,20 @@ function mbPreviewSheet(){
   <div class="sf"><button class="btn cancel" data-act="cancel">キャンセル</button><button class="btn main" data-act="mbConfirm">取り込む</button></div></div>`;
 }
 /* アカウント選択(ホーム左上) */
+let accSort=false;
+function accSortBody(){
+  const t=todayStr(), n=S.accounts.length;
+  const mv=(id,i)=>`<button class="ib mv" data-act="mvAcc" data-id="${id}" data-dir="-1" ${i===0?'disabled':''} aria-label="上へ">▲</button><button class="ib mv" data-act="mvAcc" data-id="${id}" data-dir="1" ${i===n-1?'disabled':''} aria-label="下へ">▼</button>`;
+  return `<div class="sb"><p class="hint">左の「⠿」を押したまま動かすと並べ替えられます。▲▼でも動かせます。</p><div data-list="acc">${S.accounts.map((a,i)=>`<div data-item data-id="${a.id}"><div class="li"><span class="grip" data-drag role="img" aria-label="ドラッグで移動">⠿</span><span class="av" style="background:${a.color}">🪪</span><span class="mid"><b>${esc(a.name)}</b><small>${yen(balOf(S,a.id,t))}</small></span>${mv(a.id,i)}</div></div>`).join('')}</div></div>
+  <div class="sf"><button class="btn main" data-act="accSort">完了</button></div></div>`;
+}
 function accSheet(){
+  if(accSort){const t0=todayStr();return `<div class="sheet tall"><div class="sh"><h3>アカウントの並べ替え</h3><div class="sub">この順番で、一覧や入力画面に表示されます</div></div>${accSortBody()}`;}
   const set=tmpSel, t=todayStr();
   const total=[...set].reduce((a,id)=>a+balOf(S,id,t),0);
   const sc=S.shortcuts.map(s=>`<button class="chip" data-act="scApply" data-lp="scLP" data-id="${s.id}">${esc(s.name)}</button>`).join('');
   return `<div class="sheet tall"><div class="sh"><h3>アカウント</h3><div class="sub">今日の残高</div><div style="font-size:34px;font-variant-numeric:tabular-nums">${yen(total)}</div></div>
-  <div class="sb"><div class="chips" style="margin:10px 0"><button class="chip" data-act="tmpNone">すべて選択解除</button><button class="chip" data-act="tmpAll">すべて選択</button>${sc}<button class="chip add" data-act="scAdd">＋ ショートカット</button></div>
+  <div class="sb"><div class="chips" style="margin:10px 0"><button class="chip" data-act="tmpNone">すべて選択解除</button><button class="chip" data-act="tmpAll">すべて選択</button>${sc}<button class="chip add" data-act="scAdd">＋ ショートカット</button><button class="chip" data-act="accSort">⇅ 並べ替え</button></div>
   ${S.accounts.map(a=>{const b=balOf(S,a.id,t),on=set.has(a.id);return `<div class="arow ${on?'sel':''}"><button class="arow" style="padding:0;flex:1" data-act="tmpTog" data-id="${a.id}" aria-pressed="${on}"><span class="av" style="background:${a.color}">🪪${on?'<b>✓</b>':''}</span><span class="an"><b>${esc(a.name)}</b><small>JPY</small></span><span class="ab ${b<0?'neg':''}">${yen(b)}</span></button><button class="ib" data-act="accView" data-id="${a.id}" aria-label="${esc(a.name)}の取引だけを見る">${picSvg('list')}</button><button class="ib" data-act="editAcc" data-id="${a.id}" aria-label="${esc(a.name)}を編集">✎</button></div>`;}).join('')}
   <button class="btn ghost block" style="margin:12px 0" data-act="newAcc">＋ アカウントを追加</button></div>
   <div class="sf"><button class="btn cancel" data-act="cancel">キャンセル</button><button class="btn main" data-act="accDone">完了</button></div></div>`;
@@ -1119,7 +1127,9 @@ const A={
   mbPaste(){mbPrepare($('#mbtext').value);},
   mbConfirm(){S=MB.st;MB=null;stack=[];UI.tab='home';UI.month=todayStr().slice(0,7);UI.f={type:'all',cat:null,lab:null};commit();toast('Moneyboardのデータを取り込みました');},
   periodSheet(){openSheet('period');}, period(el){UI.period=el.dataset.v;stack.pop();commit();},
-  accSheet(){tmpSel=new Set(S.sel);openSheet('acc',true);},
+  accSheet(){tmpSel=new Set(S.sel);accSort=false;openSheet('acc',true);},
+  accSort(){accSort=!accSort;renderSheets();},
+  mvAcc(el){const a=S.accounts,i=a.findIndex(x=>x.id===el.dataset.id),j=i+Number(el.dataset.dir);if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit();},
   tmpTog(el){const id=el.dataset.id;tmpSel.has(id)?tmpSel.delete(id):tmpSel.add(id);renderSheets();},
   tmpAll(){tmpSel=new Set(S.accounts.map(a=>a.id));renderSheets();}, tmpNone(){tmpSel=new Set();renderSheets();},
   accDone(){UI.only=null;S.sel=S.accounts.map(a=>a.id).filter(id=>tmpSel.has(id));stack.pop();commit();},
@@ -1352,7 +1362,8 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.
     if(!D||e.pointerId!==D.id)return;
     const {item,list}=D; D=null; item.classList.remove('dragging'); item.style.transform='';
     const ids=[...list.children].filter(c=>c.hasAttribute('data-item')).map(c=>c.dataset.id);
-    if(list.dataset.list==='cat'){ S.categories.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); }
+    if(list.dataset.list==='acc'){ S.accounts.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); }
+    else if(list.dataset.list==='cat'){ S.categories.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); }
     else{ const grp=list.previousElementSibling; const cid=grp&&grp.querySelector('[data-act=mvSub]')&&grp.querySelector('[data-act=mvSub]').dataset.cid||list.querySelector('[data-act=mvSub]').dataset.cid; const c=catById(cid); if(c)c.subs.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)); }
     commit();
   };
