@@ -1213,7 +1213,13 @@ function dataSheet(){
   <div class="dh">読み込み（上書き）</div><textarea class="ta" id="imp" placeholder="書き出したデータを貼り付け" aria-label="読み込みデータ"></textarea><button class="btn block" style="margin-top:8px" data-act="doImport">読み込む</button></div>
   <div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
 }
-const SHEETS={mcPreview:mcPreviewSheet,sync:syncSheet,fcat:fcatSheet,flab:flabSheet,mbPreview:mbPreviewSheet,form:formSheet,repeat:repeatSheet,cat:catSheet,pickAcc:pickAccSheet,acc:accSheet,accForm:accFormSheet,period:periodSheet,pend:pendSheet,catManage:catManageSheet,data:dataSheet};
+function syncInfoSheet(){
+  return `<div class="sheet"><div class="sh"><h3>接続情報</h3><div class="sub">人に見せないでね</div></div><div class="sb">
+  <div class="dh">GASのURL</div><textarea class="ta" id="si-url" readonly rows="4" aria-label="GASのURL">${esc(SYNC?SYNC.url:'')}</textarea><button class="btn ghost block" style="margin-top:8px" data-act="copyTa" data-t="si-url">URLをコピー</button>
+  <div class="dh">トークン</div><textarea class="ta" id="si-tok" readonly rows="2" aria-label="トークン">${esc(SYNC?SYNC.token:'')}</textarea><button class="btn ghost block" style="margin-top:8px" data-act="copyTa" data-t="si-tok">トークンをコピー</button></div>
+  <div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
+}
+const SHEETS={syncInfo:syncInfoSheet,mcPreview:mcPreviewSheet,sync:syncSheet,fcat:fcatSheet,flab:flabSheet,mbPreview:mbPreviewSheet,form:formSheet,repeat:repeatSheet,cat:catSheet,pickAcc:pickAccSheet,acc:accSheet,accForm:accFormSheet,period:periodSheet,pend:pendSheet,catManage:catManageSheet,data:dataSheet};
 
 /* ---------- ダイアログ・トースト ---------- */
 function ask(title,val,opt){
@@ -1373,7 +1379,7 @@ const A={
   anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){const v=el.dataset.v;UI.tn=/^\d+$/.test(v)?+v:v;render();}, tyear(el){const cy=+todayStr().slice(0,4);UI.ty=Math.min(cy,(UI.ty||cy)+ +el.dataset.v);render();},
   tpin(){const p=pinKeys(),i=p.indexOf(UI.tg);if(i>=0)p.splice(i,1);else p.push(UI.tg);S.trendPins=p;save();render();},
   more(){UI.limit+=60;render();},
-  syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncDiag(){syncDiag();}, syncInfo(){notice('GASのURL:\n'+SYNC.url+'\n\nトークン:\n'+SYNC.token+'\n\n（人に見せないでね。長押しでコピーできるよ）');}, syncOff(){syncDisconnect();},
+  syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncDiag(){syncDiag();}, syncInfo(){openSheet('syncInfo');}, async copyTa(el){const ta=$('#'+el.dataset.t);try{await navigator.clipboard.writeText(ta.value);toast('コピーしました');}catch(e){ta.select();toast('選択しました。長押しでコピーしてね');}}, syncOff(){syncDisconnect();},
   monthPrev(){UI.month=shiftMonth(UI.month,-1);render();window.scrollTo(0,0);}, monthNext(){UI.month=shiftMonth(UI.month,1);render();window.scrollTo(0,0);},
   togQ(){UI.showQ=!UI.showQ;if(!UI.showQ)UI.q='';render();if(UI.showQ)setTimeout(()=>{const i=$('#q');if(i)i.focus();},30);},
   togAsc(el){UI.asc=el.dataset.v==='asc';render();},
