@@ -1,6 +1,6 @@
 {
-  "name": "マイ出費ボード",
-  "short_name": "出費ボード",
+  "name": "SUIVI",
+  "short_name": "SUIVI",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
