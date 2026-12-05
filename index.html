@@ -1373,7 +1373,7 @@ const A={
   anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){const v=el.dataset.v;UI.tn=/^\d+$/.test(v)?+v:v;render();}, tyear(el){const cy=+todayStr().slice(0,4);UI.ty=Math.min(cy,(UI.ty||cy)+ +el.dataset.v);render();},
   tpin(){const p=pinKeys(),i=p.indexOf(UI.tg);if(i>=0)p.splice(i,1);else p.push(UI.tg);S.trendPins=p;save();render();},
   more(){UI.limit+=60;render();},
-  syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncDiag(){syncDiag();}, syncOff(){syncDisconnect();},
+  syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncDiag(){syncDiag();}, syncInfo(){notice('GASのURL:\n'+SYNC.url+'\n\nトークン:\n'+SYNC.token+'\n\n（人に見せないでね。長押しでコピーできるよ）');}, syncOff(){syncDisconnect();},
   monthPrev(){UI.month=shiftMonth(UI.month,-1);render();window.scrollTo(0,0);}, monthNext(){UI.month=shiftMonth(UI.month,1);render();window.scrollTo(0,0);},
   togQ(){UI.showQ=!UI.showQ;if(!UI.showQ)UI.q='';render();if(UI.showQ)setTimeout(()=>{const i=$('#q');if(i)i.focus();},30);},
   togAsc(el){UI.asc=el.dataset.v==='asc';render();},
@@ -1637,13 +1637,14 @@ async function syncDiag(){
   const me=sumOf(S); let cl='';
   try{const g=await withBusy('クラウドを確認中…',()=>api({action:'get'})); cl=g.state?sumTxt('クラウド',sumOf(g.state))+`（rev ${g.rev}）`:'クラウド：データなし';}
   catch(e){cl='クラウド：取得できませんでした';}
-  await notice(sumTxt('この端末',me)+'\n'+cl+'\n（rev '+META.rev+'）\n\n件数や期間が違うときは、多い側で「同期を切る→再接続」ではなく、多い側の端末で「今すぐ同期」してね');
+  await notice(sumTxt('この端末',me)+'\n'+cl+'\n\n\n件数や期間が違うときは、多い側で「同期を切る→再接続」ではなく、多い側の端末で「今すぐ同期」してね');
 }
 function syncSheet(){
   return `<div class="sheet tall"><div class="sh"><h3>クラウド同期</h3><div class="sub">${esc(syncSub())}</div></div><div class="sb">
   ${SYNC?`<p class="hint">変更すると、自動でスプレッドシートに保存されます。オフラインでも使えて、つながったときに同期します。</p>
   <button class="btn block" data-act="syncNow">今すぐ同期</button>
   <button class="btn block" style="margin-top:10px" data-act="syncDiag">データの状態を確認（件数・期間）</button>
+  <button class="btn block" style="margin-top:10px" data-act="syncInfo">接続情報（URL・トークン）を表示</button>
   <button class="btn danger block" style="margin-top:10px" data-act="syncOff">同期を切る</button>`:
   `<p class="hint">GoogleスプレッドシートのGASで作ったURLと、あわせて決めたトークンを入れます。</p>
   <div class="dh">GASのURL</div><input class="sbox" id="sy-url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://script.google.com/macros/s/…/exec" aria-label="GASのURL">
