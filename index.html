@@ -654,8 +654,20 @@ function load(){
   try{const j=localStorage.getItem(KEY); if(j){const o=JSON.parse(j); if(o&&o.v===1) return o;}}catch(e){}
   return seed();
 }
-let LSWARN=false;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){if(!LSWARN&&typeof toast==='function'){LSWARN=true;toast('この端末には保存しきれません。クラウド同期が頼りになります');}} if(typeof markDirty==='function')markDirty();}
+let LSWARN=false, SAVES=0;
+/* 大きなデータ用：IndexedDB にも保存（localStorage は約5MBの上限があるため） */
+const IDBK='state';
+function idb(){return new Promise((res,rej)=>{try{const r=indexedDB.open('mybd',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});}
+async function idbPut(v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,IDBK);t.oncomplete=()=>{d.close();res();};t.onerror=t.onabort=()=>{d.close();rej(t.error);};});}
+async function idbGet(){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(IDBK);q.onsuccess=()=>{d.close();res(q.result);};q.onerror=()=>{d.close();rej(q.error);};});}
+function lsTs(){try{return +localStorage.getItem('mybd-ts')||0;}catch(e){return 0;}}
+function save(){
+  SAVES++; const ts=Date.now(); let lsOk=true;
+  try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){lsOk=false;try{localStorage.removeItem(KEY);}catch(_){}}
+  try{localStorage.setItem('mybd-ts',String(ts));}catch(e){}
+  idbPut({t:ts,s:S}).then(()=>{try{localStorage.setItem('mybd-idb','1');}catch(e){}}).catch(()=>{ if(!lsOk&&!LSWARN&&typeof toast==='function'){LSWARN=true;toast('この端末には保存しきれません。クラウド同期が頼りになります');} });
+  if(typeof markDirty==='function')markDirty();
+}
 let UNDO=[],REDO=[],LASTSNAP=null;
 function recordUndo(){const cur=JSON.stringify(S);if(LASTSNAP===null){LASTSNAP=cur;return;}if(cur===LASTSNAP)return;UNDO.push(LASTSNAP);const cap=cur.length>1e6?6:30;while(UNDO.length>cap)UNDO.shift();REDO=[];LASTSNAP=cur;}
 function resetUndo(){UNDO=[];REDO=[];LASTSNAP=JSON.stringify(S);}
@@ -1887,9 +1899,19 @@ function mcApply(d,from){
 }
 
 /* 起動 */
+let needRe=false; try{needRe=!!SYNC&&!META.dirty&&!localStorage.getItem('mybd-idb');}catch(e){}
 S=load();
 if(materialize(S,todayStr())>0) save();
 resetUndo();
+/* IndexedDB に新しい版があれば差し替える（大きなデータ対応） */
+(async()=>{
+  try{
+    const rec=await idbGet();
+    if(rec&&rec.s&&rec.s.v===1&&rec.t>=lsTs()&&SAVES===0){S=rec.s; materialize(S,todayStr()); resetUndo(); render(); renderSheets();}
+  }catch(e){}
+})();
+/* 旧版で保存に失敗していた端末は、一度クラウドから取り直す */
+if(needRe){META.rev=-1;META.dirty=false;saveMeta();}
 render();
 syncNow();
 </script>
