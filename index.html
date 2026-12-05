@@ -249,6 +249,12 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-radius:14px;padding:12px;font-size:16px;font-family:ui-monospace,Menlo,monospace;color:var(--ink)}
 #dlg{position:fixed;inset:0;z-index:40;background:rgba(10,14,24,.5);display:grid;place-items:center;padding:20px}
 #dlg[hidden]{display:none}
+#busy{position:fixed;inset:0;z-index:60;background:rgba(10,14,24,.4);display:grid;place-items:center}
+#busy[hidden]{display:none}
+.bbox{background:var(--card);border-radius:20px;padding:22px 30px;text-align:center;min-width:210px;box-shadow:var(--shadow)}
+.bbox p{margin:0;font-weight:600;white-space:pre-line}
+.spin{width:36px;height:36px;border:4px solid var(--chip);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
 .dbox{background:var(--card);border-radius:22px;padding:20px;width:min(360px,100%);box-shadow:var(--shadow)}
 .dbox h3{margin:0 0 12px;font-size:18px}
 .dbox input{width:100%;background:var(--chip);border:0;border-radius:12px;padding:12px;font-size:17px}
@@ -1193,6 +1199,11 @@ function sure(msg,okL,noL){
     el.onclick=e=>{const b=e.target.closest('[data-d2]');if(!b)return;el.hidden=true;el.innerHTML='';res(b.dataset.d2==='ok');};
   });
 }
+/* 処理中のぐるぐる／お知らせ */
+function busy(msg){let b=document.getElementById('busy');if(!b){b=document.createElement('div');b.id='busy';document.body.appendChild(b);}b.innerHTML=`<div class="bbox" role="status" aria-live="polite"><div class="spin"></div><p>${esc(msg)}</p></div>`;b.hidden=false;}
+function unbusy(){const b=document.getElementById('busy');if(b)b.hidden=true;}
+async function withBusy(msg,fn){busy(msg);await new Promise(r=>setTimeout(r,60));try{return await fn();}finally{unbusy();}}
+function notice(msg){return sure(msg,'閉じる','');}
 let toastT=null;
 function toast(msg,label,fn){
   const el=$('#toast'); el.innerHTML=`<span>${esc(msg)}</span>${label?`<button id="toast-a">${esc(label)}</button>`:''}`; el.hidden=false;
@@ -1268,7 +1279,7 @@ function readFileText(f){return f.text?f.text():new Promise((res,rej)=>{const r=
 function mbPrepare(text){
   if(/^\s*\{\s*"fmt"\s*:\s*"mc1"/.test(text||'')){let d=null;try{d=JSON.parse(text);}catch(e){}mcPrepare(d);return;}
   const parsed=parseMoneyboard(text||'');
-  if(!parsed.tx.length){toast('取引が見つかりません。MoneyboardのエクスポートCSVか確認してね');return;}
+  if(!parsed.tx.length){notice('取引が見つかりませんでした。\nMoneyboardのエクスポートCSVか、MoneyCheck変換データ（.json）を選んでね。\n\n※ 画面が古いままだと、.jsonは取り込めません。「その他 → 最新版に更新」を押してから、もう一度試してね。');return;}
   const copy=JSON.parse(JSON.stringify(S));
   const sum=applyMoneyboard(copy,parsed,todayStr());
   MB={st:copy,sum}; openSheet('mbPreview',true);
@@ -1337,11 +1348,13 @@ const A={
   pickTo(){pickMode='to';openSheet('pickAcc');},
   mbPaste(){mbPrepare($('#mbtext').value);},
   dlExp(){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='my-expense-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);},
-  mcConfirm(){
-    const n=mcApply(MCI.d,MCI.from);MCI=null;stack=[];UI.pick=new Set();commit();
-    toast('MoneyCheckの'+n.toLocaleString('ja-JP')+'行を取り込みました','元に戻す',()=>undoRedo(-1));
+  async mcConfirm(){
+    await withBusy('MoneyCheckを取り込み中…\n数秒〜数十秒かかります',()=>{
+      const n=mcApply(MCI.d,MCI.from);MCI=null;stack=[];UI.pick=new Set();commit();
+      toast('MoneyCheckの'+n.toLocaleString('ja-JP')+'行を取り込みました','元に戻す',()=>undoRedo(-1));
+    });
   },
-  mbConfirm(){S=MB.st;MB=null;stack=[];UI.tab='home';UI.month=todayStr().slice(0,7);UI.f={type:'all',cat:null,lab:null};commit();toast('Moneyboardのデータを取り込みました');},
+  async mbConfirm(){await withBusy('取り込み中…',()=>{S=MB.st;MB=null;stack=[];UI.tab='home';UI.month=todayStr().slice(0,7);UI.f={type:'all',cat:null,lab:null};commit();toast('Moneyboardのデータを取り込みました');});},
   periodSheet(){openSheet('period');}, period(el){UI.period=el.dataset.v;stack.pop();commit();},
   accSheet(){tmpSel=new Set(S.sel);accSort=false;openSheet('acc',true);},
   accSort(){accSort=!accSort;renderSheets();},
@@ -1501,7 +1514,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.id==='mbfile'&&el.files&&el.files[0]){readFileText(el.files[0]).then(mbPrepare).catch(()=>toast('ファイルを読み込めませんでした'));return;}
+  if(el.id==='mbfile'&&el.files&&el.files[0]){const f=el.files[0];el.value='';withBusy('ファイルを読み込み中…',async()=>mbPrepare(await readFileText(f))).catch(()=>notice('ファイルを読み込めませんでした。'));return;}
   if(el.dataset.tg){UI.tg=el.value;render();return;}
   if(el.dataset.mcfrom!==undefined){MCI.from=el.value;renderSheets();return;}
   if(el.dataset.g){gridEdit(el);return;}
@@ -1784,7 +1797,7 @@ function mcPlan(d,from){
   return {count,oldN,byAcc,newAcc,newCat,newSub,newLab,already};
 }
 function mcPrepare(d){
-  if(!d||d.fmt!=='mc1'||!Array.isArray(d.rows)){toast('MoneyCheckの変換データではありません');return;}
+  if(!d||d.fmt!=='mc1'||!Array.isArray(d.rows)){notice('MoneyCheckの変換データではありません。');return;}
   MCI={d,from:''}; openSheet('mcPreview',true);
 }
 function mcPreviewSheet(){
