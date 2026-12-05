@@ -643,9 +643,10 @@ function load(){
   try{const j=localStorage.getItem(KEY); if(j){const o=JSON.parse(j); if(o&&o.v===1) return o;}}catch(e){}
   return seed();
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(typeof markDirty==='function')markDirty();}
+let LSWARN=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){if(!LSWARN&&typeof toast==='function'){LSWARN=true;toast('この端末には保存しきれません。クラウド同期が頼りになります');}} if(typeof markDirty==='function')markDirty();}
 let UNDO=[],REDO=[],LASTSNAP=null;
-function recordUndo(){const cur=JSON.stringify(S);if(LASTSNAP===null){LASTSNAP=cur;return;}if(cur===LASTSNAP)return;UNDO.push(LASTSNAP);if(UNDO.length>30)UNDO.shift();REDO=[];LASTSNAP=cur;}
+function recordUndo(){const cur=JSON.stringify(S);if(LASTSNAP===null){LASTSNAP=cur;return;}if(cur===LASTSNAP)return;UNDO.push(LASTSNAP);const cap=cur.length>1e6?6:30;while(UNDO.length>cap)UNDO.shift();REDO=[];LASTSNAP=cur;}
 function resetUndo(){UNDO=[];REDO=[];LASTSNAP=JSON.stringify(S);}
 function undoRedo(dir){
   const from=dir<0?UNDO:REDO,to=dir<0?REDO:UNDO;
@@ -1163,13 +1164,13 @@ function dataSheet(){
   return `<div class="sheet tall"><div class="sh"><h3>データ</h3><div class="sub">乗り換え・バックアップ</div></div><div class="sb">
   <div class="dh">Moneyboardから乗り換え</div>
   <p class="hint">Moneyboardの「エクスポート」で作ったCSVを選ぶと、アカウント・カテゴリ・ラベル・取引・定期をまとめて取り込みます。取り込む前に、残高を確認する画面が出ます。</p>
-  <input type="file" id="mbfile" accept=".csv,text/csv,text/plain" class="sbox" aria-label="MoneyboardのCSVを選ぶ">
+  <input type="file" id="mbfile" accept=".csv,.json,text/csv,text/plain,application/json" class="sbox" aria-label="MoneyboardのCSVを選ぶ">
   <details style="margin-top:8px"><summary class="hint">ファイルを選べないときは、貼り付け</summary><textarea class="ta" id="mbtext" placeholder="CSVの中身を貼り付け" aria-label="CSVの貼り付け"></textarea><button class="btn ghost block" style="margin-top:8px" data-act="mbPaste">この内容を確認</button></details>
-  <div class="dh">書き出し（バックアップ）</div><textarea class="ta" id="exp" readonly aria-label="書き出しデータ">${esc(JSON.stringify(S))}</textarea><button class="btn ghost block" style="margin-top:8px" data-act="copyExp">コピー</button>
+  <div class="dh">書き出し（バックアップ）</div>${S.txs.length>4000?`<p class="hint">取引が多いので、ファイルに書き出します。</p><button class="btn ghost block" data-act="dlExp">ファイルに書き出す（.json）</button>`:`<textarea class="ta" id="exp" readonly aria-label="書き出しデータ">${esc(JSON.stringify(S))}</textarea><button class="btn ghost block" style="margin-top:8px" data-act="copyExp">コピー</button>`}
   <div class="dh">読み込み（上書き）</div><textarea class="ta" id="imp" placeholder="書き出したデータを貼り付け" aria-label="読み込みデータ"></textarea><button class="btn block" style="margin-top:8px" data-act="doImport">読み込む</button></div>
   <div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
 }
-const SHEETS={sync:syncSheet,fcat:fcatSheet,flab:flabSheet,mbPreview:mbPreviewSheet,form:formSheet,repeat:repeatSheet,cat:catSheet,pickAcc:pickAccSheet,acc:accSheet,accForm:accFormSheet,period:periodSheet,pend:pendSheet,catManage:catManageSheet,data:dataSheet};
+const SHEETS={mcPreview:mcPreviewSheet,sync:syncSheet,fcat:fcatSheet,flab:flabSheet,mbPreview:mbPreviewSheet,form:formSheet,repeat:repeatSheet,cat:catSheet,pickAcc:pickAccSheet,acc:accSheet,accForm:accFormSheet,period:periodSheet,pend:pendSheet,catManage:catManageSheet,data:dataSheet};
 
 /* ---------- ダイアログ・トースト ---------- */
 function ask(title,val,opt){
@@ -1264,6 +1265,7 @@ function saveForm(){
 /* Moneyboard CSV の取り込み */
 function readFileText(f){return f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsText(f);});}
 function mbPrepare(text){
+  if(/^\s*\{\s*"fmt"\s*:\s*"mc1"/.test(text||'')){let d=null;try{d=JSON.parse(text);}catch(e){}mcPrepare(d);return;}
   const parsed=parseMoneyboard(text||'');
   if(!parsed.tx.length){toast('取引が見つかりません。MoneyboardのエクスポートCSVか確認してね');return;}
   const copy=JSON.parse(JSON.stringify(S));
@@ -1333,6 +1335,11 @@ const A={
   goToday(){const t=todayStr();let el=document.getElementById('day-'+t);if(!el)el=[...document.querySelectorAll('.dayh')].find(e=>e.id>'day-'+t);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center',behavior:'smooth'});},
   pickTo(){pickMode='to';openSheet('pickAcc');},
   mbPaste(){mbPrepare($('#mbtext').value);},
+  dlExp(){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='my-expense-backup-'+todayStr()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);},
+  mcConfirm(){
+    const n=mcApply(MCI.d,MCI.from);MCI=null;stack=[];UI.pick=new Set();commit();
+    toast('MoneyCheckの'+n.toLocaleString('ja-JP')+'行を取り込みました','元に戻す',()=>undoRedo(-1));
+  },
   mbConfirm(){S=MB.st;MB=null;stack=[];UI.tab='home';UI.month=todayStr().slice(0,7);UI.f={type:'all',cat:null,lab:null};commit();toast('Moneyboardのデータを取り込みました');},
   periodSheet(){openSheet('period');}, period(el){UI.period=el.dataset.v;stack.pop();commit();},
   accSheet(){tmpSel=new Set(S.sel);accSort=false;openSheet('acc',true);},
@@ -1494,6 +1501,7 @@ document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='mbfile'&&el.files&&el.files[0]){readFileText(el.files[0]).then(mbPrepare).catch(()=>toast('ファイルを読み込めませんでした'));return;}
   if(el.dataset.tg){UI.tg=el.value;render();return;}
+  if(el.dataset.mcfrom!==undefined){MCI.from=el.value;renderSheets();return;}
   if(el.dataset.g){gridEdit(el);return;}
   if(el.dataset.bulk){bulkApply(el);return;}
   if(el.dataset.d&&el.dataset.ch){draft[el.dataset.d]=el.value;renderSheets();}
@@ -1753,6 +1761,80 @@ function bulkApply(el){
   }
   recordUndo(); save(); render();
   toast(n+'件を変更しました'+(skip?`（転送${skip}件は対象外）`:''),'元に戻す',()=>undoRedo(-1));
+}
+
+/* ---------- MoneyCheck（旧アプリ）の取り込み ---------- */
+let MCI=null;
+const MC_LABEL='MoneyCheck';
+function mcPlan(d,from){
+  const byAcc={}; d.accounts.forEach(n=>byAcc[n]={n:0,old:0,all:d.sums[n]||0});
+  let count=0,oldN=0;
+  const add=(acc,v,old)=>{const b=byAcc[d.accounts[acc]];if(old){b.old+=v;}else b.n++;};
+  for(const r of d.rows){
+    const old=!!from&&r[1]<from; if(old)oldN++; else count++;
+    if(r[0]==='x'){add(r[2],-r[4],old);add(r[3],r[4],old);}else add(r[2],r[3],old);
+  }
+  const newAcc=d.accounts.filter(n=>!S.accounts.some(a=>a.name===n));
+  const newCat=[],newSub=[];
+  d.pairs.forEach(([c,sb])=>{const cc=S.categories.find(x=>x.name===c);if(!cc){if(!newCat.includes(c))newCat.push(c);}else if(sb&&!cc.subs.some(x=>x.name===sb))newSub.push(c+' › '+sb);});
+  const newLab=d.labels.filter(n=>!S.labels.some(l=>l.name===n));
+  const done=S.labels.find(l=>l.name===MC_LABEL), already=done?S.txs.some(t=>(t.labels||[]).includes(done.id)):false;
+  return {count,oldN,byAcc,newAcc,newCat,newSub,newLab,already};
+}
+function mcPrepare(d){
+  if(!d||d.fmt!=='mc1'||!Array.isArray(d.rows)){toast('MoneyCheckの変換データではありません');return;}
+  MCI={d,from:''}; openSheet('mcPreview',true);
+}
+function mcPreviewSheet(){
+  const d=MCI.d, pl=mcPlan(d,MCI.from), yr=+d.first.slice(0,4), yl=+d.last.slice(0,4);
+  const opts=[['','すべての期間（'+d.first.replace(/-/g,'/')+'〜）']]; for(let y=yl-4;y<=yl;y++){if(y>yr)opts.push([y+'-01-01',y+'年以降']);}
+  const accs=d.accounts.filter(n=>pl.byAcc[n].n||pl.byAcc[n].old);
+  return `<div class="sheet tall"><div class="sh"><h3>MoneyCheckの取り込み</h3><div class="sub">${pl.count.toLocaleString('ja-JP')}件 ・ ${d.first.replace(/-/g,'/')}〜${d.last.replace(/-/g,'/')}</div></div><div class="sb">
+  ${pl.already?`<p class="hint" style="color:var(--neg)">すでに取り込み済みの記録があります。重ねて取り込むと二重になります。</p>`:''}
+  <div class="dh">取り込む期間</div><select class="tsel" data-mcfrom="1" aria-label="取り込む期間" style="width:100%">${opts.map(([v,l])=>`<option value="${v}" ${v===MCI.from?'selected':''}>${esc(l)}</option>`).join('')}</select>
+  ${MCI.from?`<p class="hint">それより前の分は、各アカウントの「繰越」の1行にまとめます（${pl.oldN.toLocaleString('ja-JP')}件分）。</p>`:''}
+  <div class="dh">今の残高が動かないよう、差額を入れます</div>
+  ${accs.map(n=>{const b=pl.byAcc[n],tot=b.all;return `<div class="li"><span class="mid"><b>${esc(n)}</b><small>MoneyCheck時点の残高 ${yen(tot)} ・ ${b.n.toLocaleString('ja-JP')}件</small></span><span class="amt ${-tot<0?'neg':''}">${yen(-tot)}</span></div>`;}).join('')}
+  <p class="hint">右の金額が「差額調整」です（${d.last.replace(/-/g,'/')}の翌日、集計に含まれない「繰越」として1行ずつ入ります）。取り込んでも、今日の各アカウントの残高とホームの合計は変わりません。</p>
+  ${(pl.newAcc.length||pl.newCat.length||pl.newSub.length||pl.newLab.length)?`<div class="dh">新しく作るもの</div><p class="hint" style="color:var(--ink)">${[pl.newAcc.length?'アカウント: '+pl.newAcc.join('、'):'',pl.newCat.length?'カテゴリ: '+pl.newCat.join('、'):'',pl.newSub.length?'サブ: '+pl.newSub.join('、'):'',pl.newLab.length?'ラベル: '+pl.newLab.join('、'):''].filter(Boolean).map(esc).join('<br>')}</p>`:''}
+  <p class="hint" style="margin:12px 0">取引が一気に増えるので、同期に少し時間がかかります。取り込んだ分には「${MC_LABEL}」ラベルが付くので、あとから絞り込めます。取り込み直後なら「元に戻す」で取り消せます。</p></div>
+  <div class="sf"><button class="btn cancel" data-act="cancel">キャンセル</button><button class="btn main" data-act="mcConfirm">取り込む</button></div></div>`;
+}
+function mcApply(d,from){
+  const pal=['#8a9099','#c9cc2e','#f59a3a','#b57fd0','#7fb3ee','#e8667a','#3fb8a5','#5b8def'];
+  const accId={};
+  d.accounts.forEach((n,i)=>{let a=S.accounts.find(x=>x.name===n);if(!a){a={id:uid(),name:n,color:pal[S.accounts.length%pal.length]};S.accounts.push(a);}accId[i]=a.id;});
+  const pairId=d.pairs.map(([c,sb])=>{
+    let cc=S.categories.find(x=>x.name===c);
+    if(!cc){const st=CAT_STYLE[c]||['🏷️',pal[S.categories.length%pal.length]];cc={id:uid(),name:c,icon:st[0],color:st[1],subs:[]};S.categories.push(cc);}
+    let sid=null;if(sb){let x=cc.subs.find(y=>y.name===sb);if(!x){x={id:uid(),name:sb};cc.subs.push(x);}sid=x.id;}
+    return [cc.id,sid];
+  });
+  const labId=d.labels.map(n=>{let l=S.labels.find(x=>x.name===n);if(!l){l={id:uid(),name:n};S.labels.push(l);}return l.id;});
+  const xc=xferCat(), now=Date.now(), N=d.rows.length, out=[], oldSum={}, sid=()=>Math.random().toString(36).slice(2,10);
+  d.accounts.forEach((n,i)=>oldSum[i]=0);
+  d.rows.forEach((r,i)=>{
+    const ts=i+1;
+    if(from&&r[1]<from){ if(r[0]==='x'){oldSum[r[2]]-=r[4];oldSum[r[3]]+=r[4];}else oldSum[r[2]]+=r[3]; return; }
+    if(r[0]==='x'){
+      const [,date,f,t,a,name,memo,labs]=r, xid=uid(), L=labs.map(k=>labId[k]);
+      out.push({id:sid(),ts,acc:accId[f],amount:-a,name:'転送先: '+d.accounts[t],cat:xc,sub:null,date,paid:true,labels:[...L],...(memo?{memo}:{}),xfer:accId[t],xid});
+      out.push({id:sid(),ts:ts+.5,acc:accId[t],amount:a,name:'転送元: '+d.accounts[f],cat:xc,sub:null,date,paid:true,labels:[...L],...(memo?{memo}:{}),xfer:accId[f],xid});
+    }else{
+      const [,date,ai,amount,pi,name,memo,labs,flag]=r, [cat,sub]=pairId[pi];
+      const tx={id:sid(),ts,acc:accId[ai],amount,cat,sub,date,paid:true,labels:labs.map(k=>labId[k])};
+      if(name)tx.name=name; if(memo)tx.memo=memo;
+      if(flag)tx.open=true; out.push(tx);
+    }
+  });
+  if(from){
+    const y=+from.slice(0,4);
+    d.accounts.forEach((n,i)=>{if(oldSum[i])out.push({id:uid(),ts:0,acc:accId[i],amount:oldSum[i],name:'繰越（MoneyCheck '+y+'年より前）',cat:null,sub:null,date:from,paid:true,labels:[labId[0]],memo:'',open:true});});
+  }
+  const adjDate=addDays(d.last,1);
+  d.accounts.forEach((n,i)=>{const v=d.sums[n]||0;if(v)out.push({id:uid(),ts:now+1,acc:accId[i],amount:-v,name:'MoneyCheck移行 差額調整',cat:null,sub:null,date:adjDate,paid:true,labels:[labId[0]],memo:'MoneyCheckからMoneyboardへ移行したときに残高をゼロに戻した分の調整',open:true});});
+  S.txs.push(...out);
+  return out.length;
 }
 
 /* 起動 */
