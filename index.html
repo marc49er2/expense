@@ -124,6 +124,29 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 .chart text{fill:var(--sub);font-size:11px;font-family:var(--font)}
 
 
+.pconly{display:none}
+.chip[disabled]{opacity:.4;pointer-events:none}
+.gbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 2px;min-height:44px}
+.gbar.on{background:color-mix(in srgb,var(--brand) 10%,var(--card));border-radius:12px;padding:8px 10px}
+.gbar select{background:var(--chip);border:0;border-radius:10px;padding:6px 8px;font-size:13px!important;color:var(--ink)}
+.gbar .ghint{color:var(--sub);font-size:12px;margin-right:auto}
+.gbar .gdate{font-size:13px;color:var(--sub)} .gbar .gdate input{font-size:13px!important;background:var(--chip);border:0;border-radius:10px;padding:5px 8px}
+.dangerc{color:var(--neg)!important}
+.gscroll{max-height:calc(100vh - 250px);overflow:auto;border-top:1px solid var(--line)}
+.gtbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.gtbl th{position:sticky;top:0;background:var(--card);text-align:left;color:var(--sub);font-weight:600;padding:7px 4px;z-index:2;border-bottom:1px solid var(--line);font-size:12px}
+.gtbl td{padding:1px 2px;border-bottom:1px solid var(--line)}
+.gtbl .gck{text-align:center;padding:0} .gtbl .gck input{width:16px;height:16px;cursor:pointer}
+.gtbl input[type=text],.gtbl input[type=date],.gtbl select{width:100%;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 4px;font-size:13px!important;color:var(--ink);font-family:inherit}
+.gtbl input:hover,.gtbl select:hover{border-color:var(--line)}
+.gtbl input:focus,.gtbl select:focus{border-color:var(--brand);background:var(--card);outline:0}
+.gtbl select:disabled{opacity:.45}
+.gtbl .num{text-align:right;font-variant-numeric:tabular-nums} .gtbl .num.neg{color:var(--neg)}
+.gtbl tr.pk td{background:color-mix(in srgb,var(--brand) 10%,transparent)}
+.gtbl tr.plan td{opacity:.7}
+.gtbl .glab{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
+.gopen{padding:4px 8px;color:var(--sub)} .gopen:hover{color:var(--brand)}
+
 /* 分析カード（内訳・残高・収支・推移） */
 .anas{display:flex;width:100%}
 .anas button{flex:1;padding:8px 0}
@@ -314,6 +337,8 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
   .ana .tchip{padding:4px 11px;font-size:12px}
   .ana .tsel{padding:6px 10px;font-size:14px;max-width:360px}
   .ana .tstat b{font-size:13px}
+  .pconly{display:inline-flex}
+  body[data-tab=tx] .gscroll{max-height:calc(100vh - 300px)}
   /* 取引: 横長に使う */
   body[data-tab=tx] #app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"hero sum top" "hint hint hint" "list list list";justify-content:stretch;align-items:center;column-gap:18px;padding:10px 20px 40px 244px}
   body[data-tab=tx] #app>.hero{grid-area:hero;text-align:left;padding:0!important;display:grid;grid-template-columns:auto auto;grid-template-areas:"hl hl" "hn mnav";column-gap:14px;align-items:end;justify-content:start}
@@ -602,7 +627,7 @@ function accById0(st,id){return st.accounts.find(a=>a.id===id);}
 const KEY='mybd-v1';
 const PALETTE=['#8a9099','#c9cc2e','#f59a3a','#b57fd0','#7fb3ee','#e8667a','#3fb8a5','#5b8def'];
 let S=null;
-const UI={tab:'home',period:'l30',cmode:'out',cunit:'pct',ana:'cat',tg:'out',tn:6,q:'',limit:60,month:todayStr().slice(0,7),f:{type:'all',cat:null,lab:null},asc:true,showQ:false,tplAll:false};
+const UI={tab:'home',period:'l30',cmode:'out',cunit:'pct',grid:false,gscope:'month',gasc:false,glimit:200,pick:new Set(),ana:'cat',tg:'out',tn:6,q:'',limit:60,month:todayStr().slice(0,7),f:{type:'all',cat:null,lab:null},asc:true,showQ:false,tplAll:false};
 let draft=null, RD=null, AD=null, tmpSel=null, CP=null, lpFired=false;
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -619,7 +644,16 @@ function load(){
   return seed();
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(typeof markDirty==='function')markDirty();}
-function commit(){save();render();renderSheets();}
+let UNDO=[],REDO=[],LASTSNAP=null;
+function recordUndo(){const cur=JSON.stringify(S);if(LASTSNAP===null){LASTSNAP=cur;return;}if(cur===LASTSNAP)return;UNDO.push(LASTSNAP);if(UNDO.length>30)UNDO.shift();REDO=[];LASTSNAP=cur;}
+function resetUndo(){UNDO=[];REDO=[];LASTSNAP=JSON.stringify(S);}
+function undoRedo(dir){
+  const from=dir<0?UNDO:REDO,to=dir<0?REDO:UNDO;
+  if(!from.length){toast(dir<0?'戻せる操作がありません':'やり直せる操作がありません');return;}
+  to.push(LASTSNAP);const snap=from.pop();S=JSON.parse(snap);LASTSNAP=snap;stack=[];draft=null;
+  save();render();renderSheets();toast(dir<0?'元に戻しました':'やり直しました');
+}
+function commit(){recordUndo();save();render();renderSheets();}
 
 function seed(){
   const t=todayStr(), start=addDays(t,-34);
@@ -868,9 +902,9 @@ function pageTx(){
     <div class="mnav"><button class="pill dark" data-act="monthPrev" aria-label="前の月">‹</button><span class="pill dark">📅 ${y}年${m}月</span><button class="pill dark" data-act="monthNext" aria-label="次の月">›</button></div></div>
   <div class="card sum"><div><small>入金</small><b>${yen(sm.i)}</b></div><div><small>出金</small><b class="neg">${yen(sm.o)}</b></div><div><small>合計</small><b class="${sm.i-sm.o<0?'neg':''}">${yen(sm.i-sm.o)}</b></div></div>
   ${UI.month>=t.slice(0,7)?'<p class="hint" style="color:rgba(255,255,255,.75);text-align:center;margin-top:8px">今日より先は、定期の予定を含みます</p>':''}
-  <div class="card" style="padding-top:12px"><div class="fchips"><button class="chip ${UI.showQ?'on':''}" data-act="togQ" aria-label="検索">🔍</button><button class="chip" data-act="togAsc">↕ ${UI.asc?'古い順':'新しい順'}</button><button class="chip ${f.type!=='all'?'on':''}" data-act="ftype">${{all:'すべて',in:'入金のみ',out:'出金のみ'}[f.type]} ⌄</button><button class="chip ${f.cat?'on':''}" data-act="fcatSheet">${f.cat?esc(catInfo(f.cat).name):'カテゴリ'} ⌄</button><button class="chip ${f.lab?'on':''}" data-act="flabSheet">${lab?esc(lab.name):'ラベル'} ⌄</button></div>
-  ${UI.showQ?`<input class="sbox" id="q" type="search" placeholder="名前・メモ・カテゴリ・ラベルで検索" value="${esc(UI.q)}" aria-label="検索" style="margin-top:0">`:''}
-  <div id="txlist">${txListHTML()}</div></div>
+  <div class="card" style="padding-top:12px"><div class="fchips"><button class="chip ${UI.showQ?'on':''}" data-act="togQ" aria-label="検索">🔍</button>${gOn()?`<button class="chip" data-act="gsort">↕ ${UI.gasc?'古い順':'新しい順'}</button><button class="chip ${UI.gscope==='all'?'on':''}" data-act="gscope">${UI.gscope==='all'?'全期間':'この月だけ'}</button>`:`<button class="chip" data-act="togAsc">↕ ${UI.asc?'古い順':'新しい順'}</button>`}<button class="chip ${f.type!=='all'?'on':''}" data-act="ftype">${{all:'すべて',in:'入金のみ',out:'出金のみ'}[f.type]} ⌄</button><button class="chip ${f.cat?'on':''}" data-act="fcatSheet">${f.cat?esc(catInfo(f.cat).name):'カテゴリ'} ⌄</button><button class="chip ${f.lab?'on':''}" data-act="flabSheet">${lab?esc(lab.name):'ラベル'} ⌄</button><button class="chip pconly ${UI.grid?'on':''}" data-act="gridTog">▦ 表で編集</button></div>
+  ${(UI.showQ||gOn())?`<input class="sbox" id="q" type="search" placeholder="名前・メモ・カテゴリ・ラベルで検索" value="${esc(UI.q)}" aria-label="検索" style="margin-top:0">`:''}
+  ${gOn()?`<div id="gwrap">${gridInner()}</div>`:`<div id="txlist">${txListHTML()}</div>`}</div>
   ${UI.month===t.slice(0,7)?'<button class="todaybtn" data-act="goToday">📅 今日</button>':''}`;
 }
 function pageAuto(){
@@ -1255,7 +1289,31 @@ const A={
   },
   tab(el){if(el.dataset.v!=='tx')UI.only=null;UI.tab=el.dataset.v;UI.limit=60;render();window.scrollTo(0,0);if(UI.tab==='tx'&&UI.month===todayStr().slice(0,7))setTimeout(()=>A.goToday(),40);},
   fab(){const d=blankDraft('tx');const sel=S.sel.length===1?S.sel[0]:null;if(sel)d.acc=sel;openForm(d);},
-  cmode(el){UI.cmode=el.dataset.v;render();}, cunit(el){UI.cunit=el.dataset.v;render();}, op(el){
+  cmode(el){UI.cmode=el.dataset.v;render();}, cunit(el){UI.cunit=el.dataset.v;render();}, gridTog(){UI.grid=!UI.grid;UI.pick=new Set();render();},
+  gscope(){UI.gscope=UI.gscope==='all'?'month':'all';UI.glimit=200;render();},
+  gsort(){UI.gasc=!UI.gasc;render();},
+  gmore(){UI.glimit=(UI.glimit||200)+200;render();},
+  pick(el,e){
+    const id=el.dataset.id, ids=UI._gids||[], on=el.checked;
+    if(e&&e.shiftKey&&UI._last&&ids.includes(UI._last)){
+      const a=ids.indexOf(UI._last), b=ids.indexOf(id), [lo,hi]=a<b?[a,b]:[b,a];
+      for(let i=lo;i<=hi&&i<(UI.glimit||200);i++){on?UI.pick.add(ids[i]):UI.pick.delete(ids[i]);}
+    }else{on?UI.pick.add(id):UI.pick.delete(id);}
+    UI._last=id; pickSync();
+  },
+  pickTog(el){if(el.checked)UI.pick=new Set(UI._gids||[]);else UI.pick=new Set();pickSync();},
+  pickAll(){UI.pick=new Set(UI._gids||[]);pickSync();},
+  pickNone(){UI.pick=new Set();pickSync();},
+  undo(){undoRedo(-1);}, redo(){undoRedo(1);},
+  async bulkDel(){
+    const ids=UI.pick; if(!ids.size)return;
+    const xs=new Set(S.txs.filter(x=>ids.has(x.id)&&x.xid).map(x=>x.xid));
+    if(!(await sure(`選択した${ids.size}件を削除します。${xs.size?'\n転送は相手側の記録も一緒に削除します。':''}\n（あとで「元に戻す」で戻せます）`,'削除する','やめる')))return;
+    S.txs=S.txs.filter(x=>!ids.has(x.id)&&!(x.xid&&xs.has(x.xid)));
+    UI.pick=new Set(); recordUndo(); save(); render();
+    toast('削除しました','元に戻す',()=>undoRedo(-1));
+  },
+  op(el){
     const v=el.dataset.v, i=$('#f-amt'); if(!i)return; let c=i.value;
     if(v==='⌫')c=c.slice(0,-1);
     else if(v==='='){const r=calcExpr(c);if(r===null||r<0){toast('金額の計算式を確認してください');return;}c=r?String(r):'';}
@@ -1414,7 +1472,7 @@ document.addEventListener('click',e=>{
   if(el){
     if(lpFired&&el.dataset.lp){lpFired=false;return;}
     lpFired=false;
-    const f=A[el.dataset.act]; if(f)f(el);
+    const f=A[el.dataset.act]; if(f)f(el,e);
     return;
   }
   const w=e.target.closest('#sheets .wrap');
@@ -1422,7 +1480,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const el=e.target;
-  if(el.id==='q'){UI.q=el.value;UI.limit=60;const box=$('#txlist');if(box)box.innerHTML=txListHTML();return;}
+  if(el.id==='q'){UI.q=el.value;UI.limit=60;UI.glimit=200;const gw=$('#gwrap');if(gw){gw.innerHTML=gridInner();return;}const box=$('#txlist');if(box)box.innerHTML=txListHTML();return;}
   if(el.dataset.d){
     let v=el.value;
     if(el.dataset.d==='amt'){v=normAmt(v);el.value=v;}
@@ -1436,6 +1494,8 @@ document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='mbfile'&&el.files&&el.files[0]){readFileText(el.files[0]).then(mbPrepare).catch(()=>toast('ファイルを読み込めませんでした'));return;}
   if(el.dataset.tg){UI.tg=el.value;render();return;}
+  if(el.dataset.g){gridEdit(el);return;}
+  if(el.dataset.bulk){bulkApply(el);return;}
   if(el.dataset.d&&el.dataset.ch){draft[el.dataset.d]=el.value;renderSheets();}
   if(el.dataset.r&&el.dataset.ch){
     let v=el.value;
@@ -1478,7 +1538,7 @@ async function api(body){
   const j=await r.json(); if(!j.ok)throw new Error(j.error||'error'); return j;
 }
 function adopt(state,rev){
-  SY.quiet=true; try{S=state; materialize(S,todayStr()); save();}finally{SY.quiet=false;}
+  SY.quiet=true; try{S=state; materialize(S,todayStr()); save(); resetUndo();}finally{SY.quiet=false;}
   META.rev=rev;META.dirty=false;saveMeta();
 }
 async function push(){
@@ -1524,6 +1584,15 @@ function syncSheet(){
 }
 window.addEventListener('online',()=>syncNow());
 MQ_PC.addEventListener&&MQ_PC.addEventListener('change',()=>render());
+document.addEventListener('keydown',e=>{
+  const tg=e.target, txt=tg&&(tg.tagName==='TEXTAREA'||(tg.tagName==='INPUT'&&!['checkbox','radio','button'].includes(tg.type)));
+  if(e.key==='Enter'&&tg&&tg.dataset&&tg.dataset.g&&tg.tagName==='INPUT'){tg.blur();return;}
+  if((e.ctrlKey||e.metaKey)&&!txt&&document.getElementById('dlg').hidden){
+    const k=e.key.toLowerCase();
+    if(k==='z'&&!e.shiftKey){e.preventDefault();undoRedo(-1);return;}
+    if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();undoRedo(1);return;}
+  }
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stack.length&&document.getElementById('dlg').hidden){closeSheet();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
@@ -1561,9 +1630,135 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.
   document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
 })();
 
+/* ---------- 表で編集（PC）・一括変更 ---------- */
+const gOn=()=>UI.grid&&MQ_PC.matches;
+function txFilter(x){
+  const f=UI.f,q=UI.q.trim().toLowerCase();
+  if(f.type==='in'&&x.amount<0)return false;
+  if(f.type==='out'&&x.amount>=0)return false;
+  if(f.cat&&x.cat!==f.cat)return false;
+  if(f.lab&&!(x.labels||[]).includes(f.lab))return false;
+  if(q){const hay=[x.name,x.memo,txCatText(x),(accById(x.acc)||{}).name,...(x.labels||[]).map(i=>(labById(i)||{}).name)].join(' ').toLowerCase();if(!hay.includes(q))return false;}
+  return true;
+}
+function gridRows(){
+  const ids=new Set(viewIds());
+  let list=UI.gscope==='all'?S.txs.filter(x=>ids.has(x.acc)):monthData().map(d=>d.x).filter(x=>!x.virtual);
+  list=list.filter(txFilter).sort((a,b)=>a.date!==b.date?(a.date<b.date?-1:1):((a.ts||0)-(b.ts||0)));
+  if(!UI.gasc)list.reverse();
+  return list;
+}
+function gridBarHTML(){
+  const n=UI.pick.size, N=UI._n||0;
+  const un=`<button class="chip" data-act="undo" ${UNDO.length?'':'disabled'}>↶ 元に戻す</button><button class="chip" data-act="redo" ${REDO.length?'':'disabled'}>↷ やり直す</button>`;
+  if(!n)return `${un}<span class="ghint">${N}件 ・ 左のチェックで選んで一括変更（Shift+クリックで範囲選択）。検索や絞り込みのあと「全件を選択」もできます</span><button class="chip" data-act="pickAll">全${N}件を選択</button>`;
+  const catO=S.categories.map(c=>`<optgroup label="${esc(c.name)}"><option value="c:${c.id}">${esc(c.name)}（サブなし）</option>${c.subs.map(sb=>`<option value="s:${c.id}:${sb.id}">${esc(c.name)} › ${esc(sb.name)}</option>`).join('')}</optgroup>`).join('');
+  const accO=S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  const labO=S.labels.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('');
+  return `${un}<b>${n}件を選択中</b>
+  <select data-bulk="cat" aria-label="カテゴリを変更"><option value="">カテゴリを変更…</option><option value="none">（未分類にする）</option>${catO}</select>
+  <select data-bulk="acc" aria-label="アカウントを変更"><option value="">アカウントを変更…</option>${accO}</select>
+  ${S.labels.length?`<select data-bulk="labAdd" aria-label="ラベルを付ける"><option value="">ラベルを付ける…</option>${labO}</select><select data-bulk="labDel" aria-label="ラベルを外す"><option value="">ラベルを外す…</option>${labO}</select>`:''}
+  <label class="gdate">日付を <input type="date" data-bulk="date" aria-label="日付を変更"></label>
+  <span class="ghint"></span><button class="chip" data-act="pickAll">全${N}件を選択</button><button class="chip" data-act="pickNone">選択解除</button><button class="chip dangerc" data-act="bulkDel">削除</button>`;
+}
+function subOpts(c,sel){return c?`<option value="">（なし）</option>`+c.subs.map(sb=>`<option value="${sb.id}" ${sb.id===sel?'selected':''}>${esc(sb.name)}</option>`).join(''):'<option value="">—</option>';}
+function gridRow(x){
+  const xf=!!x.xid, c=catById(x.cat), pk=UI.pick.has(x.id);
+  const accO=S.accounts.map(a=>`<option value="${a.id}" ${a.id===x.acc?'selected':''}>${esc(a.name)}</option>`).join('');
+  const catO=`<option value="">（未分類）</option>`+S.categories.map(k=>`<option value="${k.id}" ${k.id===x.cat?'selected':''}>${esc(k.name)}</option>`).join('');
+  const labs=(x.labels||[]).map(id=>labById(id)).filter(Boolean).map(l=>esc(l.name)).join(' ');
+  return `<tr data-row="${x.id}" class="${pk?'pk':''} ${x.paid?'':'plan'}"><td class="gck"><input type="checkbox" data-act="pick" data-id="${x.id}" ${pk?'checked':''} aria-label="選択"></td>
+  <td><input type="date" data-g="date" data-id="${x.id}" value="${x.date}"></td>
+  <td><select data-g="acc" data-id="${x.id}" ${xf?'disabled':''}>${accO}</select></td>
+  <td><select data-g="cat" data-id="${x.id}">${catO}</select></td>
+  <td><select data-g="sub" data-id="${x.id}" ${c?'':'disabled'}>${subOpts(c,x.sub)}</select></td>
+  <td><input type="text" data-g="name" data-id="${x.id}" value="${esc(x.name||'')}"></td>
+  <td class="glab">${labs}</td>
+  <td><input type="text" inputmode="numeric" class="num ${x.amount<0?'neg':''}" data-g="amount" data-id="${x.id}" value="${x.amount}"></td>
+  <td><input type="text" data-g="memo" data-id="${x.id}" value="${esc(x.memo||'')}"></td>
+  <td><select data-g="paid" data-id="${x.id}"><option value="1" ${x.paid?'selected':''}>済</option><option value="0" ${x.paid?'':'selected'}>予定</option></select></td>
+  <td><button class="gopen" data-act="editTx" data-id="${x.id}" aria-label="詳細を開く">✎</button></td></tr>`;
+}
+function gridInner(){
+  const rows=gridRows(), ids=new Set(rows.map(x=>x.id));
+  UI.pick=new Set([...UI.pick].filter(id=>ids.has(id)));
+  UI._gids=rows.map(x=>x.id); UI._n=rows.length;
+  const lim=UI.glimit||200, shown=rows.slice(0,lim);
+  const all=rows.length&&UI.pick.size===rows.length;
+  return `<div id="gbar" class="gbar ${UI.pick.size?'on':''}">${gridBarHTML()}</div>
+  ${rows.length?`<div class="gscroll"><table class="gtbl"><colgroup><col style="width:34px"><col style="width:132px"><col style="width:110px"><col style="width:112px"><col style="width:112px"><col><col style="width:110px"><col style="width:100px"><col style="width:150px"><col style="width:66px"><col style="width:36px"></colgroup>
+  <thead><tr><th class="gck"><input type="checkbox" id="gall" data-act="pickTog" ${all?'checked':''} aria-label="すべて選択"></th><th>日付</th><th>アカウント</th><th>カテゴリ</th><th>サブ</th><th>名前</th><th>ラベル</th><th style="text-align:right">金額</th><th>メモ</th><th>状態</th><th></th></tr></thead>
+  <tbody>${shown.map(gridRow).join('')}</tbody></table></div>${rows.length>lim?`<button class="btn ghost block" style="margin-top:8px" data-act="gmore">さらに${Math.min(200,rows.length-lim)}件を表示（残り${rows.length-lim}件）</button>`:''}`:'<p class="empty">この条件の取引はありません</p>'}`;
+}
+function pickSync(){
+  const pk=UI.pick;
+  document.querySelectorAll('#gwrap tr[data-row]').forEach(tr=>{const on=pk.has(tr.dataset.row);tr.classList.toggle('pk',on);const c=tr.querySelector('[data-act=pick]');if(c)c.checked=on;});
+  const b=$('#gbar');if(b){b.className='gbar '+(pk.size?'on':'');b.innerHTML=gridBarHTML();}
+  const a=$('#gall');if(a)a.checked=!!UI._n&&pk.size===UI._n;
+}
+function patchTop(){
+  const total=selTotal(viewIds()), sm=monthSum(monthData());
+  const hn=$('#app .hn');if(hn){hn.className='hn'+(total<0?' neg':'');hn.innerHTML=`<span class="yen">¥</span>${total<0?'-':''}${Math.abs(total).toLocaleString('ja-JP')}`;}
+  const bs=document.querySelectorAll('#app .sum b');
+  if(bs.length===3){bs[0].textContent=yen(sm.i);bs[1].textContent=yen(sm.o);bs[2].textContent=yen(sm.i-sm.o);bs[2].className=sm.i-sm.o<0?'neg':'';}
+}
+function evalSigned(v){
+  v=String(v).trim(); const sg=/^[-−ー－+＋]/.test(v)?(/^[+＋]/.test(v)?'+':'-'):'';
+  const rest=normAmt(v.replace(/^[-−ー－+＋]+/,'')); if(!rest)return null;
+  const e=rest.replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/[+\-*/]+$/,'');
+  if(!/^\d+([+\-*/]\d+)*$/.test(e))return null;
+  const r=Function('"use strict";return ('+(sg==='-'?'-':'')+e+')')(); return isFinite(r)?{v:Math.round(r),sign:sg}:null;
+}
+function gridEdit(el){
+  const t=S.txs.find(x=>x.id===el.dataset.id); if(!t)return;
+  const k=el.dataset.g, v=el.value, mir=fn=>{if(t.xid)S.txs.forEach(p=>{if(p!==t&&p.xid===t.xid)fn(p);});};
+  if(k==='date'){if(!v){el.value=t.date;return;}t.date=v;mir(p=>{p.date=v;});}
+  else if(k==='acc'){t.acc=v;}
+  else if(k==='cat'){
+    t.cat=v||null;t.sub=null;
+    const sb=el.closest('tr').querySelector('[data-g=sub]');
+    if(sb){const c=catById(t.cat);sb.innerHTML=subOpts(c,null);sb.disabled=!c;}
+  }
+  else if(k==='sub'){t.sub=v||null;}
+  else if(k==='name'){t.name=v.trim();}
+  else if(k==='memo'){t.memo=v;}
+  else if(k==='paid'){t.paid=v==='1';el.closest('tr').classList.toggle('plan',!t.paid);}
+  else if(k==='amount'){
+    const r=evalSigned(v); if(!r){toast('金額を確認してください');el.value=t.amount;return;}
+    const a=r.sign?r.v:(t.amount<0?-r.v:r.v);
+    t.amount=a; mir(p=>{p.amount=-a;});
+    el.value=String(a); el.classList.toggle('neg',a<0);
+  }
+  recordUndo(); save(); patchTop();
+  const ub=document.querySelector('#gbar [data-act=undo]'); if(ub)ub.disabled=!UNDO.length;
+}
+function bulkApply(el){
+  const kind=el.dataset.bulk, v=el.value; if(!v)return;
+  const ids=UI.pick, txs=S.txs.filter(x=>ids.has(x.id)); if(!txs.length)return;
+  let n=txs.length, skip=0;
+  const mir=(t,fn)=>{if(t.xid)S.txs.forEach(p=>{if(p!==t&&p.xid===t.xid&&!ids.has(p.id))fn(p);});};
+  if(kind==='cat'){
+    let c=null,sb=null;
+    if(v!=='none'){const m=v.split(':');c=m[1];sb=m[0]==='s'?m[2]:null;}
+    txs.forEach(t=>{t.cat=c;t.sub=sb;});
+  }else if(kind==='acc'){
+    txs.forEach(t=>{if(t.xid){skip++;return;}t.acc=v;}); n-=skip;
+  }else if(kind==='labAdd'){
+    txs.forEach(t=>{t.labels=t.labels||[];if(!t.labels.includes(v))t.labels.push(v);});
+  }else if(kind==='labDel'){
+    txs.forEach(t=>{t.labels=(t.labels||[]).filter(x=>x!==v);});
+  }else if(kind==='date'){
+    txs.forEach(t=>{t.date=v;mir(t,p=>{p.date=v;});});
+  }
+  recordUndo(); save(); render();
+  toast(n+'件を変更しました'+(skip?`（転送${skip}件は対象外）`:''),'元に戻す',()=>undoRedo(-1));
+}
+
 /* 起動 */
 S=load();
 if(materialize(S,todayStr())>0) save();
+resetUndo();
 render();
 syncNow();
 </script>
