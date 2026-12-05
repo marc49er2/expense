@@ -249,14 +249,14 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
 /* ---------- PC表示（広い画面） ---------- */
 @media (min-width:1000px){
   html,body{padding-top:0}
-  #app{max-width:1220px;margin:0 auto;padding:22px 32px 60px 268px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+  #app{max-width:1220px;margin:0 auto;padding:18px 28px 50px 244px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
   #app>.top,#app>.hero,#app>.sum,#app>.actions,#app>.banner,#app>.pagehead,#app>p,#app>.menu,#app>.mnav{grid-column:1/-1}
-  body[data-tab=tx] #app,body[data-tab=more] #app{grid-template-columns:minmax(0,820px);justify-content:center}
-  body[data-tab=tx] #app>*,body[data-tab=more] #app>*{grid-column:1/-1}
+  body[data-tab=more] #app{grid-template-columns:minmax(0,820px);justify-content:center}
+  body[data-tab=more] #app>*{grid-column:1/-1}
   #app>.sum{max-width:760px;width:100%;justify-self:center}
   .hero{padding:12px 0 8px}
   .hn{font-size:68px}
-  .tabbar{left:0;top:0;bottom:0;transform:none;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:76px 14px 20px;border-radius:0;background:var(--card);backdrop-filter:none;box-shadow:1px 0 0 var(--line)}
+  .tabbar{left:0;top:0;bottom:0;transform:none;width:208px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:76px 14px 20px;border-radius:0;background:var(--card);backdrop-filter:none;box-shadow:1px 0 0 var(--line)}
   .tabbar::before{content:"マイ出費ボード";position:absolute;top:26px;left:26px;font-weight:800;font-size:17px;color:var(--brand-d)}
   .tabbar button{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:15px;border-radius:14px}
   .tabbar button svg{width:22px;height:22px}
@@ -266,28 +266,73 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
   .tabbar button.add::after{content:"記録を追加"}
   .tabbar button.add:hover{background:var(--brand-d)}
 
-  /* ホーム: 1画面に収める */
-  body[data-tab=home] #app{display:flex;flex-direction:column;align-items:stretch;height:100vh;max-width:none;padding:12px 24px 12px 256px;overflow:hidden}
-  .hd{display:grid!important;grid-template-columns:auto 1fr;grid-template-areas:"top actions" "hero sum";column-gap:24px;row-gap:2px;align-items:center;flex:0 0 auto}
-  .hd .top{grid-area:top;justify-content:flex-start}
-  .hd .actions{grid-area:actions;display:flex;gap:8px;justify-content:flex-end;margin:0}
-  .hd .hero{grid-area:hero;text-align:left;padding:0}
-  .hd .hero .hl{font-size:13px}
-  .hd .hn{font-size:54px;line-height:1.05}
-  .hd .hero .pill.period{margin-top:4px;padding:6px 14px;font-size:14px}
-  .hd .sum{grid-area:sum;margin:0;justify-self:end;width:min(560px,100%);padding:12px 8px}
-  .hd .pill{padding:7px 14px;font-size:14px}
-  body[data-tab=home] .banner{flex:0 0 auto;margin:8px 0 0;padding:8px 14px}
-  .cards{display:grid!important;flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:12px}
-  .col{display:flex!important;flex-direction:column;gap:14px;min-height:0}
-  .col>.card{margin:0;overflow:auto;padding:14px}
-  .col>.card:first-child{flex:0 1 auto;max-height:55%}
-  .col>.card:last-child{flex:1 1 0;min-height:0}
-  .col>.card{width:100%}
-  .col .chart svg{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
-  .col>.card.ana{flex:1 1 0;max-height:none;min-height:0}
-  .col .ana svg{max-width:820px}
-  .cards .tpls{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  /* ホーム: 1画面に収める（密度高め・3カラム） */
+  body[data-tab=home] #app{display:flex;flex-direction:column;align-items:stretch;height:100vh;max-width:none;padding:10px 20px 12px 228px;overflow:hidden}
+  .hd{display:grid!important;grid-template-columns:auto auto 1fr auto auto;grid-template-areas:"hero sum . top actions";column-gap:20px;align-items:center;flex:0 0 auto}
+  .hd .top{grid-area:top;justify-content:flex-start;gap:8px}
+  .hd .actions{grid-area:actions;display:flex;gap:6px;justify-content:flex-end;margin:0}
+  .hd .hero{grid-area:hero;text-align:left;padding:0;display:grid;grid-template-columns:auto auto;grid-template-areas:"hl hl" "hn pill";column-gap:12px;align-items:end}
+  .hd .hero .hl{grid-area:hl;font-size:12px;line-height:1.2}
+  .hd .hn{grid-area:hn;font-size:40px;line-height:1.1}
+  .hd .hero .pill.period{grid-area:pill;margin:0 0 5px;padding:4px 11px;font-size:12px}
+  .hd .sum{grid-area:sum;margin:0;display:flex;gap:22px;text-align:left;padding:7px 16px;border-radius:14px}
+  .hd .sum small{font-size:11px}
+  .hd .sum b{font-size:16px}
+  .hd .pill{padding:6px 12px;font-size:13px}
+  body[data-tab=home] .banner{flex:0 0 auto;margin:6px 0 0;padding:6px 12px;font-size:13px}
+  .cards{display:grid!important;flex:1 1 auto;min-height:0;grid-template-columns:minmax(360px,.9fr) minmax(0,1.7fr);gap:12px;margin-top:10px}
+  .col{display:flex!important;flex-direction:column;gap:12px;min-height:0}
+  .col>.card:not(.ana){flex:0 1 auto}
+  .col>.card.ana{flex:1 1 0}
+  .cards .card{margin:0;overflow:auto;padding:12px 14px;min-height:0;border-radius:18px}
+  .cards .card h2{font-size:15px;margin-bottom:6px}
+  .cards .card h2 button.more{font-size:15px}
+  .cards .card h2 .hint{font-size:11px}
+  .cards .li{padding:5px 0;gap:10px}
+  .cards .ic{width:30px;height:30px;font-size:14px}
+  .cards .li b{font-size:14px}
+  .cards .li small{font-size:12px}
+  .cards .li .amt{font-size:14px}
+  .cards .tpls{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:5px}
+  .cards .tplb{padding:6px 7px;border-radius:11px}
+  .cards .tplb i{flex:0 0 20px;width:20px;height:20px}
+  .cards .tplb span{font-size:12px}
+  .cards .tplb .t2{font-size:10px}.cards .tplb .t3{font-size:12px}
+  .cards .btn.block{padding:7px;font-size:13px}
+  .cards .ana{padding:12px 16px}
+  .ana .anas button{padding:6px 0;font-size:13px}
+  .ana .anabody{margin-top:8px}
+  .ana .seg2 button{padding:5px 12px;font-size:13px}
+  .ana .donut{gap:26px;justify-content:center;padding:6px 0}
+  .ana .donut{padding:18px 0}
+  .ana .donut svg{flex:0 0 260px;width:260px;height:260px}
+  .ana .dl{max-width:460px}
+  .ana .dl .li{padding:8px 0}
+  .ana .dl .ic{width:36px;height:36px;font-size:17px}
+  .ana .dl .li b,.ana .dl .li .amt{font-size:15px}
+  .ana svg{width:100%;height:auto;max-width:none}
+  .ana .tchip{padding:4px 11px;font-size:12px}
+  .ana .tsel{padding:6px 10px;font-size:14px;max-width:360px}
+  .ana .tstat b{font-size:13px}
+  /* 取引: 横長に使う */
+  body[data-tab=tx] #app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"hero sum top" "hint hint hint" "list list list";justify-content:stretch;align-items:center;column-gap:18px;padding:10px 20px 40px 244px}
+  body[data-tab=tx] #app>.hero{grid-area:hero;text-align:left;padding:0!important;display:grid;grid-template-columns:auto auto;grid-template-areas:"hl hl" "hn mnav";column-gap:14px;align-items:end;justify-content:start}
+  body[data-tab=tx] .hero .hl{grid-area:hl;font-size:12px}
+  body[data-tab=tx] .hero .hn{grid-area:hn;font-size:40px;line-height:1.1}
+  body[data-tab=tx] .hero .mnav{grid-area:mnav;margin:0 0 5px}
+  body[data-tab=tx] .hero .mnav .pill{padding:4px 12px;font-size:13px}
+  body[data-tab=tx] #app>.sum{grid-area:sum;display:flex;gap:22px;text-align:left;padding:7px 16px;border-radius:14px;margin:0;width:auto;max-width:none}
+  body[data-tab=tx] .sum small{font-size:11px} body[data-tab=tx] .sum b{font-size:16px}
+  body[data-tab=tx] #app>.top{grid-area:top;margin:0}
+  body[data-tab=tx] #app>.hint{grid-area:hint;margin:2px 0 0!important;text-align:left!important}
+  body[data-tab=tx] #app>.card:not(.sum){grid-area:list;margin-top:10px}
+  #txlist{column-count:2;column-gap:36px}
+  #txlist .dg{break-inside:avoid}
+  #txlist .li{padding:5px 0}
+  #txlist .ic{width:32px;height:32px;font-size:15px}
+  #txlist .li b{font-size:14px}
+  #txlist .li small{font-size:12px}
+  #txlist .dh{padding:10px 0 2px;font-size:12px}
   .todaybtn{right:40px;bottom:30px}
   #toast{bottom:30px;left:calc(50% + 116px)}
   #sheets .wrap{justify-content:center;align-items:center;padding:24px}
@@ -641,6 +686,7 @@ function donutSVG(items,total){
     segs+=`<circle cx="75" cy="75" r="${R}" fill="none" stroke="${it.color}" stroke-width="22" stroke-dasharray="${Math.max(len-g,.5)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 75 75)"/>`; off+=len;});
   return `<svg viewBox="0 0 150 150" role="img" aria-label="カテゴリ別の割合"><circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--chip)" stroke-width="22"/>${segs}</svg>`;
 }
+const MQ_PC=window.matchMedia?window.matchMedia('(min-width:1000px)'):{matches:false};
 const ANA=[['cat','内訳'],['bal','残高'],['flow','収支'],['trend','推移']];
 function anaCard(r,ids,st){
   const head=`<span class="seg2 anas">${ANA.map(([k,l])=>`<button class="${UI.ana===k?'on':''}" data-act="anak" data-v="${k}">${l}</button>`).join('')}</span>`;
@@ -662,7 +708,7 @@ function lineBody(r,ids){
   if(pts.length<2) return `<p class="empty">期間が短くてグラフにできません</p>`;
   const bal=UI.ana==='bal';
   const ser=bal?balanceSeries(S,ids,pts,t):flowSeries(S,ids,pts,t);
-  const W=340,H=210,L=8,Rr=62,T=10,B=26, pw=W-L-Rr, ph=H-T-B;
+  const PC=MQ_PC.matches, W=PC?720:340,H=PC?280:210,L=8,Rr=62,T=10,B=26, pw=W-L-Rr, ph=H-T-B;
   const vals=ser.map(p=>p.v); let lo=Math.min(0,...vals), hi=Math.max(0,...vals); if(hi===lo)hi=lo+1000;
   const step=niceStep((hi-lo)/3); lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step;
   const y=v=>T+ph-(v-lo)/(hi-lo)*ph;
@@ -715,7 +761,7 @@ function trendBody(ids){
   const canPin=UI.tg.length>3, pinned=pins.includes(UI.tg);
   const ctl=`<div class="tchips">${chips}</div><div class="tctl"><select class="tsel" data-tg="1" aria-label="表示する項目">${opts}</select>${canPin?`<button class="tpin ${pinned?'on':''}" data-act="tpin" aria-label="よく見る項目に追加">${pinned?'★':'☆'}</button>`:''}<span class="seg2"><button class="${n===6?'on':''}" data-act="tn" data-v="6">6か月</button><button class="${n===12?'on':''}" data-act="tn" data-v="12">12か月</button></span></div>`;
   const {income,ser}=trendSeries(ids,UI.tg,n);
-  const W=340,H=220,L=8,Rr=62,T=18,B=26,pw=W-L-Rr,ph=H-T-B;
+  const PC=MQ_PC.matches, W=PC?720:340,H=PC?290:220,L=8,Rr=62,T=18,B=26,pw=W-L-Rr,ph=H-T-B;
   const mx=Math.max(...ser.map(p=>p.v),0);
   if(mx<=0) return `${ctl}<p class="empty">この期間の「${esc(tg.label)}」の記録はありません</p>`;
   const step=niceStep(mx/3), hi=Math.ceil(mx/step)*step, y=v=>T+ph-v/hi*ph;
@@ -808,7 +854,7 @@ function txListHTML(){
   const endRun={}; list.forEach(({x,run})=>{endRun[x.date]=run;});
   if(!UI.asc) list=list.slice().reverse();
   let h='',cur='',buf=[];
-  const flush=()=>{ if(!cur)return; h+=`<div class="dh dayh" id="day-${cur}"><span>${cur.replace(/-/g,'/')}</span><span class="num">${yen(endRun[cur])}</span></div>`+buf.join(''); buf=[]; };
+  const flush=()=>{ if(!cur)return; h+=`<div class="dg"><div class="dh dayh" id="day-${cur}"><span>${cur.replace(/-/g,'/')}</span><span class="num">${yen(endRun[cur])}</span></div>`+buf.join('')+'</div>'; buf=[]; };
   for(const {x,run} of list){ if(x.date!==cur){flush();cur=x.date;} buf.push(txRow(x,viewIds().length>1,run)); }
   flush();
   return h;
@@ -1477,6 +1523,7 @@ function syncSheet(){
   </div><div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
 }
 window.addEventListener('online',()=>syncNow());
+MQ_PC.addEventListener&&MQ_PC.addEventListener('change',()=>render());
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stack.length&&document.getElementById('dlg').hidden){closeSheet();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow();});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
