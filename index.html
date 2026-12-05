@@ -1429,6 +1429,7 @@ const A={
   async doImport(){
     const txt=$('#imp').value.trim();if(!txt){toast('データを貼り付けてください');return;}
     if(txt[0]!=='{'&&/#アカウント|日付,時間/.test(txt)){mbPrepare(txt);return;}
+    if(/^\{\s*"fmt"\s*:\s*"mc1"/.test(txt)){mbPrepare(txt);return;}
     if(/^日付\tアカウント\tカテゴリ/.test(txt)){sheetCatApply(txt);return;}
     let o;try{o=JSON.parse(txt);}catch(e){toast('データの形式が正しくありません');return;}
     if(!o||o.v!==1||!Array.isArray(o.accounts)||!Array.isArray(o.txs)){toast('このアプリの書き出しデータではありません');return;}
