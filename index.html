@@ -180,6 +180,11 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 .amt{display:flex;align-items:baseline;justify-content:flex-end;gap:4px}
 .amt span{font-size:34px;opacity:.9}
 .amt input{background:transparent;border:0;color:#fff;font-size:56px;width:100%;max-width:280px;text-align:right;outline:0;padding:0;font-variant-numeric:tabular-nums}
+.calc{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.calc #f-res{color:#fff;opacity:.9;font-size:15px;font-weight:600;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ops{display:flex;gap:6px;margin-left:auto}
+.ops button{min-width:42px;height:36px;border-radius:12px;background:rgba(255,255,255,.22);color:#fff;font-size:19px;font-weight:700}
+.ops button:active{background:rgba(255,255,255,.4)}
 .amt input::placeholder{color:rgba(255,255,255,.45)}
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .row .ri{flex:0 0 28px;color:var(--sub);text-align:center;font-size:18px}
@@ -950,7 +955,8 @@ function formSheet(){
   return `<div class="sheet tall" style="--hc:${col}" role="dialog" aria-label="${title}">
   <div class="sh" style="background:${col}"><div class="frow"><button class="accchip" data-act="pickAcc">${a?esc(a.name):'アカウントを選択'} ▾</button>${seg}</div>
     ${(isTx&&!editing)?'':`<div class="amtl">${title}${isTpl?' ・ 金額は空でもOK（都度入力）':''}</div>`}
-    <div class="amt"><span>¥</span><input id="f-amt" type="text" inputmode="numeric" autocomplete="off" placeholder="0" data-d="amt" value="${esc(D.amt)}" aria-label="金額"></div></div>
+    <div class="amt"><span>¥</span><input id="f-amt" type="text" inputmode="numeric" autocomplete="off" placeholder="0" data-d="amt" value="${esc(D.amt)}" aria-label="金額"></div>
+    <div class="calc"><span id="f-res">${resText(D.amt)}</span><div class="ops">${[['+','＋'],['−','－'],['×','×'],['÷','÷'],['=','＝'],['⌫','⌫']].map(([v,l])=>`<button type="button" data-act="op" data-v="${v}" aria-label="${v}">${l}</button>`).join('')}</div></div></div>
   <div class="sb">
     ${isX?`<button class="row" data-act="pickTo"><span class="ri">➡️</span><div class="rb"><small class="k">転送先</small>${to?esc(to.name):'<span style="color:var(--sub)">選択してください</span>'}</div><span class="chev">›</span></button>`:''}
     ${editing&&D.xid?`<div class="row"><span class="ri">🔁</span><div class="rb"><small class="k">転送</small>相手側の記録も、同じ金額・日付に更新されます</div></div>`:''}
@@ -1126,8 +1132,20 @@ function xferCat(){
   if(!c){c={id:uid(),name:'転送',icon:'🔁',color:'#7a8bb0',subs:[]};S.categories.push(c);}
   return c.id;
 }
+/* 金額の計算（＋ − × ÷）。例: 1200+240 */
+const OPMAP={'+':'+','＋':'+','-':'−','−':'−','ー':'−','－':'−','*':'×','＊':'×','×':'×','x':'×','X':'×','/':'÷','／':'÷','÷':'÷'};
+function normAmt(v){return String(v).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[+＋\-−ー－*＊×xX/／÷]/g,c=>OPMAP[c]).replace(/[^\d+−×÷]/g,'');}
+function calcExpr(s){
+  s=String(s||''); if(!s)return 0; if(/^\d+$/.test(s))return parseInt(s,10);
+  const e=s.replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/[+\-*/]+$/,'');
+  if(!/^\d+([+\-*/]\d+)*$/.test(e))return null;
+  const v=Function('"use strict";return ('+e+')')(); return isFinite(v)?Math.round(v):null;
+}
+function resText(v){if(!/[+−×÷]/.test(v||''))return '';const r=calcExpr(v);return r==null?'':'＝ '+yen(r);}
+function updCalc(){const i=$('#f-amt');if(!i)return;const r=$('#f-res');if(r)r.textContent=resText(i.value);const n=i.value.length;i.style.fontSize=n>12?'30px':n>9?'38px':n>6?'46px':'';}
 function saveForm(){
-  const D=draft, amt=parseInt(D.amt||'0',10)||0, t=todayStr();
+  const D=draft, amtR=calcExpr(D.amt), amt=amtR||0, t=todayStr();
+  if(amtR===null){toast('金額の計算式を確認してください');return;}
   if(!D.acc){toast('アカウントを選んでください');return;}
   if(D.mode!=='tpl'&&amt<=0){toast('金額を入力してください');return;}
   if(D.mode==='tx'&&!D.id&&D.kind==='xfer'){
@@ -1191,7 +1209,14 @@ const A={
   },
   tab(el){if(el.dataset.v!=='tx')UI.only=null;UI.tab=el.dataset.v;UI.limit=60;render();window.scrollTo(0,0);if(UI.tab==='tx'&&UI.month===todayStr().slice(0,7))setTimeout(()=>A.goToday(),40);},
   fab(){const d=blankDraft('tx');const sel=S.sel.length===1?S.sel[0]:null;if(sel)d.acc=sel;openForm(d);},
-  cmode(el){UI.cmode=el.dataset.v;render();}, cunit(el){UI.cunit=el.dataset.v;render();}, anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){UI.tn=+el.dataset.v;render();},
+  cmode(el){UI.cmode=el.dataset.v;render();}, cunit(el){UI.cunit=el.dataset.v;render();}, op(el){
+    const v=el.dataset.v, i=$('#f-amt'); if(!i)return; let c=i.value;
+    if(v==='⌫')c=c.slice(0,-1);
+    else if(v==='='){const r=calcExpr(c);if(r===null||r<0){toast('金額の計算式を確認してください');return;}c=r?String(r):'';}
+    else{if(!c)return; c=/[+−×÷]$/.test(c)?c.slice(0,-1)+v:c+v;}
+    i.value=c; draft.amt=c; updCalc(); i.focus({preventScroll:true});
+  },
+  anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){UI.tn=+el.dataset.v;render();},
   tpin(){const p=pinKeys(),i=p.indexOf(UI.tg);if(i>=0)p.splice(i,1);else p.push(UI.tg);S.trendPins=p;save();render();},
   more(){UI.limit+=60;render();},
   syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncOff(){syncDisconnect();},
@@ -1354,8 +1379,9 @@ document.addEventListener('input',e=>{
   if(el.id==='q'){UI.q=el.value;UI.limit=60;const box=$('#txlist');if(box)box.innerHTML=txListHTML();return;}
   if(el.dataset.d){
     let v=el.value;
-    if(el.dataset.d==='amt'){v=v.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'');el.value=v;}
+    if(el.dataset.d==='amt'){v=normAmt(v);el.value=v;}
     draft[el.dataset.d]=v;
+    if(el.dataset.d==='amt')updCalc();
   }
   if(el.dataset.ad){AD[el.dataset.ad]=el.value;}
   if(el.dataset.r&&!el.dataset.ch){RD[el.dataset.r]=el.value;}
