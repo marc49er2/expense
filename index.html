@@ -151,7 +151,8 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 .anas{display:flex;width:100%}
 .anas button{flex:1;padding:8px 0}
 .anabody{margin-top:12px}
-.ctl2{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ctl2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.persel{flex:1;min-width:0;max-width:200px}
 .tchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .tchip{background:var(--chip);color:var(--sub);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:600}
 .tchip.on{background:var(--brand);color:#fff}
@@ -159,6 +160,7 @@ input,textarea,select{font:inherit;font-size:max(16px,1em);color:inherit}
 .tsel{flex:1;min-width:0;background:var(--chip);color:var(--ink);border:0;border-radius:12px;padding:9px 10px;font-size:max(16px,1em);font-family:inherit}
 .tpin{font-size:22px;line-height:1;padding:4px 6px;color:var(--sub)} .tpin.on{color:#f0b429}
 .tctl .seg2 button{padding:6px 10px;font-size:13px}
+.tyr{display:inline-flex;align-items:center;gap:6px;margin-left:auto}.tyr button{font-size:22px;line-height:1;padding:2px 10px;color:var(--brand)}.tyr button:disabled{opacity:.3}.tyr b{font-size:15px;min-width:52px;text-align:center}
 .tstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;text-align:center}
 .tstat small{display:block;color:var(--sub);font-size:11px}
 .tstat b{font-size:14px;font-variant-numeric:tabular-nums}
@@ -635,7 +637,7 @@ function accById0(st,id){return st.accounts.find(a=>a.id===id);}
 const KEY='mybd-v1';
 const PALETTE=['#8a9099','#c9cc2e','#f59a3a','#b57fd0','#7fb3ee','#e8667a','#3fb8a5','#5b8def'];
 let S=null;
-const UI={tab:'home',period:'l30',cmode:'out',cunit:'pct',grid:false,gscope:'month',gasc:false,glimit:200,pick:new Set(),ana:'cat',tg:'out',tn:6,q:'',limit:60,month:todayStr().slice(0,7),f:{type:'all',cat:null,lab:null},asc:true,showQ:false,tplAll:false};
+const UI={tab:'home',period:'l30',cmode:'out',cunit:'pct',grid:false,gscope:'month',gasc:false,glimit:200,pick:new Set(),ana:'cat',tg:'out',tn:6,ty:+todayStr().slice(0,4),q:'',limit:60,month:todayStr().slice(0,7),f:{type:'all',cat:null,lab:null},asc:true,showQ:false,tplAll:false};
 let draft=null, RD=null, AD=null, tmpSel=null, CP=null, lpFired=false;
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -723,32 +725,36 @@ function ruleRow(r,withNext){
   const nx=nextDates(r,todayStr(),1)[0];
   return `<button class="li" data-act="editRule" data-id="${r.id}"><span class="ic" style="--c:${ci.color}">${ci.icon}</span><span class="mid"><b>${esc(r.name||catInfo(r.cat).name)}</b><small>${withNext?esc(ruleText(r))+(nx?' ・ 次回 '+md(nx):' ・ 終了'):freqShort(r)}</small></span><span class="amt ${r.amount<0?'neg':''}">${yen(r.amount)}</span></button>`;
 }
-function donutSVG(items,total){
+function donutSVG(items,total,c){
   const R=52,C=2*Math.PI*R; let off=0,segs='';
   items.forEach(it=>{const len=it.v/total*C, g=Math.min(2.5,len*.3);
     segs+=`<circle cx="75" cy="75" r="${R}" fill="none" stroke="${it.color}" stroke-width="22" stroke-dasharray="${Math.max(len-g,.5)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 75 75)"/>`; off+=len;});
-  return `<svg viewBox="0 0 150 150" role="img" aria-label="カテゴリ別の割合"><circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--chip)" stroke-width="22"/>${segs}</svg>`;
+  const mid=c?`<text x="75" y="64" text-anchor="middle" style="fill:var(--sub);font-size:11px;font-weight:600">${esc(c.t1)}</text><text x="75" y="83" text-anchor="middle" style="fill:var(--ink);font-size:${c.t2.length>8?12:14}px;font-weight:700">${esc(c.t2)}</text><text x="75" y="98" text-anchor="middle" style="fill:var(--sub);font-size:8.5px">${esc(c.t3)}</text>`:'';
+  return `<svg viewBox="0 0 150 150" role="img" aria-label="カテゴリ別の割合"><circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--chip)" stroke-width="22"/>${segs}${mid}</svg>`;
 }
 const MQ_PC=window.matchMedia?window.matchMedia('(min-width:1000px)'):{matches:false};
 const ANA=[['cat','内訳'],['bal','残高'],['flow','収支'],['trend','推移']];
 function anaCard(r,ids,st){
   const head=`<span class="seg2 anas">${ANA.map(([k,l])=>`<button class="${UI.ana===k?'on':''}" data-act="anak" data-v="${k}">${l}</button>`).join('')}</span>`;
-  const body=UI.ana==='cat'?catBody(st):UI.ana==='trend'?trendBody(ids):lineBody(r,ids);
+  const body=UI.ana==='cat'?catBody(st,r):UI.ana==='trend'?trendBody(ids):lineBody(r,ids);
   return `<section class="card ana chart">${head}<div class="anabody">${body}</div></section>`;
 }
-function catBody(st){
+const PERIODS=[['l7','過去7日間'],['l30','過去30日間'],['l90','過去90日間'],['m0','今月'],['m1','先月'],['y0','今年'],['all','すべての期間']];
+const perSel=()=>`<select class="tsel persel" data-per="1" aria-label="表示する期間">${PERIODS.map(([k,l])=>`<option value="${k}" ${UI.period===k?'selected':''}>${l}</option>`).join('')}</select>`;
+function catBody(st,r){
   const src=UI.cmode==='out'?st.cout:st.cin, total=UI.cmode==='out'?st.out:st.in;
   const items=Object.entries(src).map(([k,v])=>({k,v,...catInfo(k==='_'?null:k)})).sort((a,b)=>b.v-a.v);
-  const ctl=`<div class="ctl2"><span class="seg2"><button class="p ${UI.cmode==='in'?'on':''}" data-act="cmode" data-v="in" aria-label="入金">＋</button><button class="m ${UI.cmode==='out'?'on':''}" data-act="cmode" data-v="out" aria-label="出金">－</button></span><span class="seg2"><button class="${UI.cunit==='pct'?'on':''}" data-act="cunit" data-v="pct">%</button><button class="${UI.cunit==='yen'?'on':''}" data-act="cunit" data-v="yen">¥</button></span></div>`;
+  const ctl=`<div class="ctl2">${perSel()}<span class="seg2"><button class="p ${UI.cmode==='in'?'on':''}" data-act="cmode" data-v="in" aria-label="入金">＋</button><button class="m ${UI.cmode==='out'?'on':''}" data-act="cmode" data-v="out" aria-label="出金">－</button></span><span class="seg2"><button class="${UI.cunit==='pct'?'on':''}" data-act="cunit" data-v="pct">%</button><button class="${UI.cunit==='yen'?'on':''}" data-act="cunit" data-v="yen">¥</button></span></div>`;
   if(!items.length||total<=0) return `${ctl}<p class="empty">この期間の${UI.cmode==='out'?'出金':'入金'}はありません</p>`;
   const top=items.slice(0,6), rest=items.slice(6).reduce((a,b)=>a+b.v,0);
   if(rest>0) top.push({k:'_rest',v:rest,name:'ほか',icon:'…',color:'#aab2c0'});
   const lines=top.map(it=>`<div class="li"><span class="ic" style="--c:${it.color}">${it.icon}</span><span class="mid"><b>${esc(it.name)}</b></span><span class="amt ${UI.cmode==='out'?'neg':'pos'}">${UI.cunit==='pct'?(it.v/total*100).toFixed(1)+'%':yen(it.v)}</span></div>`).join('');
-  return `${ctl}<div class="donut">${donutSVG(top,total)}<div class="dl">${lines}</div></div>`;
+  return `${ctl}<div class="donut">${donutSVG(top,total,{t1:UI.cmode==='out'?'出金':'入金',t2:yen(total),t3:r.label})}<div class="dl">${lines}</div></div>`;
 }
 function lineBody(r,ids){
   const t=todayStr(), pts=pointsFor(r.from,r.to<t?r.to:t);
-  if(pts.length<2) return `<p class="empty">期間が短くてグラフにできません</p>`;
+  const pc=`<div class="ctl2">${perSel()}</div>`;
+  if(pts.length<2) return `${pc}<p class="empty">期間が短くてグラフにできません</p>`;
   const bal=UI.ana==='bal';
   const ser=bal?balanceSeries(S,ids,pts,t):flowSeries(S,ids,pts,t);
   const PC=MQ_PC.matches, W=PC?720:340,H=PC?280:210,L=8,Rr=62,T=10,B=26, pw=W-L-Rr, ph=H-T-B;
@@ -766,7 +772,7 @@ function lineBody(r,ids){
     body=ser.map((p,i)=>{const yy=y(p.v);return `<rect x="${L+i*bw+bw*.2}" width="${bw*.6}" y="${Math.min(y0,yy)}" height="${Math.max(1,Math.abs(yy-y0))}" rx="4" fill="${p.v>=0?'var(--pos)':'var(--neg)'}"/>`;}).join('');
     xl=ser.map((p,i)=>`<text x="${L+i*bw+bw/2}" y="${H-6}" text-anchor="middle">${md(p.d)}</text>`).join('');
   }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${bal?'残高の推移':'期間ごとの収支'}">${grid}${body}${xl}</svg>`;
+  return `${pc}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${bal?'残高の推移':'期間ごとの収支'}">${grid}${body}${xl}</svg>`;
 }
 /* 推移（月ごと）: 出金・入金の合計、カテゴリ、サブカテゴリ */
 function trendTargets(){
@@ -780,47 +786,64 @@ function pinKeys(){
   const out=[];['ガソリン','食料品','外食','医療'].forEach(n=>{const f=all.find(x=>x.key.length>3&&x.short===n);if(f)out.push(f.key);});
   return out;
 }
-function trendSeries(ids,key,n){
-  const t=todayStr(), set=new Set(ids), cur=t.slice(0,7), months=[];
-  for(let i=n-1;i>=0;i--) months.push(shiftMonth(cur,-i));
-  const o={},inn={}; months.forEach(m=>{o[m]=0;inn[m]=0;});
+function trendSeries(ids,key,mode){
+  const t=todayStr(), set=new Set(ids), cy=+t.slice(0,4), cm=t.slice(0,7), keys=[];
+  let fk;
+  if(mode==='y'){const e=earliest(), y0=Math.max(cy-9,e?+e.slice(0,4):cy);for(let y=y0;y<=cy;y++)keys.push(String(y));fk=dd=>dd.slice(0,4);}
+  else if(mode==='yr'){for(let m=1;m<=12;m++)keys.push(UI.ty+'-'+pad(m));fk=dd=>dd.slice(0,7);}
+  else{for(let i=mode-1;i>=0;i--)keys.push(shiftMonth(cm,-i));fk=dd=>dd.slice(0,7);}
+  const o={},inn={}; keys.forEach(m=>{o[m]=0;inn[m]=0;});
   for(const x of S.txs){
     if(!set.has(x.acc)||!x.paid||x.open||x.date>t||(x.xfer&&set.has(x.xfer))) continue;
-    const m=x.date.slice(0,7); if(!(m in o)) continue;
+    const m=fk(x.date); if(!(m in o)) continue;
     if(key[0]==='c'&&x.cat!==key.slice(2)) continue;
     if(key[0]==='s'&&x.sub!==key.slice(2)) continue;
     if(x.amount<0) o[m]-=x.amount; else inn[m]+=x.amount;
   }
-  const so=months.reduce((a,m)=>a+o[m],0), si=months.reduce((a,m)=>a+inn[m],0);
+  const so=keys.reduce((a,m)=>a+o[m],0), si=keys.reduce((a,m)=>a+inn[m],0);
   const useIn=key==='in'||(key!=='out'&&si>so);
-  return {income:useIn,ser:months.map(m=>({m,v:useIn?inn[m]:o[m]}))};
+  return {income:useIn,ser:keys.map(m=>({m,v:useIn?inn[m]:o[m]}))};
 }
 const cyen=v=>v>=10000?(Math.round(v/1000)/10).toString().replace(/\.0$/,'')+'万':Math.round(v).toLocaleString('ja-JP');
 function trendBody(ids){
   const all=trendTargets(); if(!all.some(x=>x.key===UI.tg)) UI.tg='out';
-  const tg=all.find(x=>x.key===UI.tg), n=UI.tn===12?12:6, pins=pinKeys();
+  const tg=all.find(x=>x.key===UI.tg), pins=pinKeys();
+  const mode=UI.tn==='y'?'y':UI.tn==='yr'?'yr':(UI.tn===12?12:6);
+  const cy=+todayStr().slice(0,4); if(!UI.ty||UI.ty>cy)UI.ty=cy;
   const chips=['out','in',...pins].map(k=>{const x=all.find(z=>z.key===k);return x?`<button class="tchip ${UI.tg===k?'on':''}" data-act="tgk" data-v="${k}">${esc(x.short)}</button>`:'';}).join('');
   const opts=all.map(x=>`<option value="${x.key}" ${x.key===UI.tg?'selected':''}>${x.key.startsWith('s:')?'　':''}${esc(x.label)}</option>`).join('');
   const canPin=UI.tg.length>3, pinned=pins.includes(UI.tg);
-  const ctl=`<div class="tchips">${chips}</div><div class="tctl"><select class="tsel" data-tg="1" aria-label="表示する項目">${opts}</select>${canPin?`<button class="tpin ${pinned?'on':''}" data-act="tpin" aria-label="よく見る項目に追加">${pinned?'★':'☆'}</button>`:''}<span class="seg2"><button class="${n===6?'on':''}" data-act="tn" data-v="6">6か月</button><button class="${n===12?'on':''}" data-act="tn" data-v="12">12か月</button></span></div>`;
-  const {income,ser}=trendSeries(ids,UI.tg,n);
-  const PC=MQ_PC.matches, W=PC?720:340,H=PC?290:220,L=8,Rr=62,T=18,B=26,pw=W-L-Rr,ph=H-T-B;
+  const mseg=[[6,'6か月'],[12,'12か月'],['y','年ごと'],['yr','1年分']].map(([v,l])=>`<button class="${mode===v||(v==='yr'&&mode==='yr')?'on':''}" data-act="tn" data-v="${v}">${l}</button>`).join('');
+  const ctl=`<div class="tchips">${chips}</div><div class="tctl"><select class="tsel" data-tg="1" aria-label="表示する項目">${opts}</select>${canPin?`<button class="tpin ${pinned?'on':''}" data-act="tpin" aria-label="よく見る項目に追加">${pinned?'★':'☆'}</button>`:''}</div><div class="tctl"><span class="seg2">${mseg}</span>${mode==='yr'?`<span class="tyr"><button data-act="tyear" data-v="-1" aria-label="前の年">‹</button><b>${UI.ty}年</b><button data-act="tyear" data-v="1" aria-label="次の年" ${UI.ty>=cy?'disabled':''}>›</button></span>`:''}</div>`;
+  const {income,ser}=trendSeries(ids,UI.tg,mode);
+  const n=ser.length, PC=MQ_PC.matches, W=PC?720:340,H=PC?290:220,L=8,Rr=62,T=18,B=26,pw=W-L-Rr,ph=H-T-B;
   const mx=Math.max(...ser.map(p=>p.v),0);
+  const ttl=mode==='y'?'年ごと':mode==='yr'?UI.ty+'年':'月ごと';
   if(mx<=0) return `${ctl}<p class="empty">この期間の「${esc(tg.label)}」の記録はありません</p>`;
   const step=niceStep(mx/3), hi=Math.ceil(mx/step)*step, y=v=>T+ph-v/hi*ph;
   let grid='';for(let v=0;v<=hi+1e-6;v+=step){grid+=`<line x1="${L}" x2="${L+pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L+pw+6}" y="${y(v)+4}">${yen(v)}</text>`;}
-  const bw=pw/ser.length, col=tg.color||(UI.tg==='in'?'var(--pos)':UI.tg==='out'?'var(--neg)':'var(--brand)');
-  const maxI=ser.findIndex(p=>p.v===mx);
+  const bw=pw/n, col=tg.color||(UI.tg==='in'?'var(--pos)':UI.tg==='out'?'var(--neg)':'var(--brand)');
+  const maxI=ser.findIndex(p=>p.v===mx), showAll=n<=8||PC, curBar=mode!=='yr';
   let body='';
   ser.forEach((p,i)=>{
-    const cx=L+i*bw+bw/2, yy=y(p.v), last=i===ser.length-1;
+    const cx=L+i*bw+bw/2, yy=y(p.v), last=i===n-1;
     body+=`<rect x="${L+i*bw+bw*.18}" width="${bw*.64}" y="${yy}" height="${Math.max(p.v>0?1.5:0,y(0)-yy)}" rx="4" fill="${col}"/>`;
-    if(p.v>0&&(n===6||last||i===maxI)) body+=`<text x="${cx}" y="${yy-4}" text-anchor="middle" style="fill:var(--ink);font-weight:600;font-size:${n===6?11:10}px">${cyen(p.v)}</text>`;
-    if(n===6||i%2===(ser.length-1)%2) body+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${last?'今月':(+p.m.slice(5))+'月'}</text>`;
+    if(p.v>0&&(showAll||(curBar&&last)||i===maxI)) body+=`<text x="${cx}" y="${yy-4}" text-anchor="middle" style="fill:var(--ink);font-weight:600;font-size:${n<=8?11:10}px">${cyen(p.v)}</text>`;
+    if(n<=8||PC||i%2===(n-1)%2){
+      const lb=mode==='y'?(last?'今年':p.m+'年'):mode==='yr'?(+p.m.slice(5))+'月':(last?'今月':(+p.m.slice(5))+'月');
+      body+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${lb}</text>`;
+    }
   });
-  const past=ser.slice(0,-1), avg=past.length?past.reduce((a,p)=>a+p.v,0)/past.length:0, cur=ser[ser.length-1].v;
-  const stat=`<div class="tstat"><div><small>今月（途中）</small><b>${yen(cur)}</b></div><div><small>月平均（今月除く）</small><b>${yen(avg)}</b></div><div><small>最大の月</small><b>${yen(mx)}</b></div></div>`;
-  return `${ctl}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tg.label)}の月ごとの推移">${grid}${body}</svg>${stat}`;
+  let stat;
+  if(mode==='yr'){
+    const cm=UI.ty===cy?+todayStr().slice(5,7):12, tot=ser.reduce((a,p)=>a+p.v,0);
+    stat=[['年の合計',tot],['月平均（'+cm+'か月分）',tot/cm],['最大の月',mx]];
+  }else{
+    const past=ser.slice(0,-1), avg=past.length?past.reduce((a,p)=>a+p.v,0)/past.length:0, cur=ser[n-1].v, u=mode==='y'?'年':'月';
+    stat=[[(mode==='y'?'今年':'今月')+'（途中）',cur],[u+'平均（'+(mode==='y'?'今年':'今月')+'除く）',avg],['最大の'+u,mx]];
+  }
+  const st=`<div class="tstat">${stat.map(([l,v])=>`<div><small>${l}</small><b>${yen(v)}</b></div>`).join('')}</div>`;
+  return `${ctl}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tg.label)}の${ttl}の推移">${grid}${body}</svg>${st}`;
 }
 function pageHome(){
   const t=todayStr(), ids=S.sel, r=curRange(), st=stats(S,ids,r.from,r.to,t), total=selTotal(ids);
@@ -1334,7 +1357,7 @@ const A={
     else{if(!c)return; c=/[+−×÷]$/.test(c)?c.slice(0,-1)+v:c+v;}
     i.value=c; draft.amt=c; updCalc(); i.focus({preventScroll:true});
   },
-  anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){UI.tn=+el.dataset.v;render();},
+  anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){const v=el.dataset.v;UI.tn=/^\d+$/.test(v)?+v:v;render();}, tyear(el){const cy=+todayStr().slice(0,4);UI.ty=Math.min(cy,(UI.ty||cy)+ +el.dataset.v);render();},
   tpin(){const p=pinKeys(),i=p.indexOf(UI.tg);if(i>=0)p.splice(i,1);else p.push(UI.tg);S.trendPins=p;save();render();},
   more(){UI.limit+=60;render();},
   syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncOff(){syncDisconnect();},
@@ -1516,6 +1539,7 @@ document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='mbfile'&&el.files&&el.files[0]){const f=el.files[0];el.value='';withBusy('ファイルを読み込み中…',async()=>mbPrepare(await readFileText(f))).catch(()=>notice('ファイルを読み込めませんでした。'));return;}
   if(el.dataset.tg){UI.tg=el.value;render();return;}
+  if(el.dataset.per){UI.period=el.value;render();return;}
   if(el.dataset.mcfrom!==undefined){MCI.from=el.value;renderSheets();return;}
   if(el.dataset.g){gridEdit(el);return;}
   if(el.dataset.bulk){bulkApply(el);return;}
