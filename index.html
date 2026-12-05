@@ -262,6 +262,8 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
 .mnav{display:flex;justify-content:center;gap:8px;margin-top:14px}
 .fchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}
 .fchips .chip{white-space:nowrap;flex:0 0 auto}
+.fchips .seg2{flex:0 0 auto}.fchips .seg2 button{padding:5px 11px;font-size:13px;white-space:nowrap}
+.tools{display:flex;gap:8px}.tools .pill{padding:10px 13px;justify-content:center}
 .dayh{display:flex;justify-content:space-between;align-items:center}
 .amt2{display:grid;text-align:right;white-space:nowrap;margin-left:8px}
 .amt2 b{font-weight:700;font-variant-numeric:tabular-nums}
@@ -291,7 +293,7 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
 
   /* ホーム: 1画面に収める（密度高め・3カラム） */
   body[data-tab=home] #app{display:flex;flex-direction:column;align-items:stretch;height:100vh;max-width:none;padding:10px 20px 12px 228px;overflow:hidden}
-  .hd{display:grid!important;grid-template-columns:auto auto 1fr auto auto;grid-template-areas:"hero sum . top actions";column-gap:20px;align-items:center;flex:0 0 auto}
+  .hd{display:grid!important;grid-template-columns:auto auto 1fr auto;grid-template-areas:"hero sum . top";column-gap:20px;align-items:center;flex:0 0 auto}
   .hd .top{grid-area:top;justify-content:flex-start;gap:8px}
   .hd .actions{grid-area:actions;display:flex;gap:6px;justify-content:flex-end;margin:0}
   .hd .hero{grid-area:hero;text-align:left;padding:0;display:grid;grid-template-columns:auto auto;grid-template-areas:"hl hl" "hn pill";column-gap:12px;align-items:end}
@@ -340,7 +342,7 @@ textarea.ta{width:100%;min-height:150px;background:var(--chip);border:0;border-r
   .pconly{display:inline-flex}
   body[data-tab=tx] .gscroll{max-height:calc(100vh - 300px)}
   /* 取引: 横長に使う */
-  body[data-tab=tx] #app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"hero sum top" "hint hint hint" "list list list";justify-content:stretch;align-items:center;column-gap:18px;padding:10px 20px 40px 244px}
+  body[data-tab=tx] #app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"hero sum top" "list list list";justify-content:stretch;align-items:center;column-gap:18px;padding:10px 20px 40px 244px}
   body[data-tab=tx] #app>.hero{grid-area:hero;text-align:left;padding:0!important;display:grid;grid-template-columns:auto auto;grid-template-areas:"hl hl" "hn mnav";column-gap:14px;align-items:end;justify-content:start}
   body[data-tab=tx] .hero .hl{grid-area:hl;font-size:12px}
   body[data-tab=tx] .hero .hn{grid-area:hn;font-size:40px;line-height:1.1}
@@ -820,11 +822,11 @@ function pageHome(){
   const rules=S.rules.filter(x=>ids.includes(x.acc));
   const tpls=S.templates;
   return `
-  <div class="hd"><div class="top"><button class="pill" data-act="accSheet">👤 ${ids.length} アカウント</button><button class="pill" data-act="periodSheet" aria-label="期間を選ぶ">📅</button></div>
+  <div class="hd"><div class="top"><button class="pill" data-act="accSheet" aria-label="アカウントを選ぶ">👤 ${ids.length}</button><div class="tools"><button class="pill" data-act="periodSheet" aria-label="期間を選ぶ" title="期間">📅</button><button class="pill" data-act="tab" data-v="more" aria-label="設定" title="設定">⚙</button><button class="pill" data-act="dataSheet" aria-label="読み込み" title="読み込み">⤓</button><button class="pill" data-act="dataSheet" aria-label="書き出し" title="書き出し">⤒</button></div></div>
   <div class="hero"><div class="hl">今日の残高</div><div class="hn ${total<0?'neg':''}"><span class="yen">¥</span>${total<0?'-':''}${Math.abs(total).toLocaleString('ja-JP')}</div>
     <button class="pill dark period" data-act="periodSheet">📅 ${r.label}</button></div>
   <div class="card sum"><div><small>入金</small><b>${yen(st.in)}</b></div><div><small>出金</small><b class="neg">${yen(st.out)}</b></div><div><small>合計</small><b class="${st.in-st.out<0?'neg':''}">${yen(st.in-st.out)}</b></div></div>
-  <div class="actions"><button class="pill" data-act="tab" data-v="more">⚙ 設定</button><button class="pill" data-act="dataSheet">⤓ 読み込み</button><button class="pill" data-act="dataSheet">⤒ 書き出し</button></div></div>
+</div>
   ${S.sampleOn?`<div class="banner sample"><span>サンプルデータが入っています。実際の記録を始める前に削除してね。</span><button data-act="clearSample">削除</button></div>`:''}
   ${pend?`<div class="banner"><span>確認待ちの予定が ${pend} 件あります</span><button data-act="pendSheet">確認</button></div>`:''}
   <div class="cards"><div class="col"><section class="card"><h2><span>定型</span><span class="hint">タップで記録 / 長押しで調整</span></h2>${tpls.length?`<div class="tpls">${(UI.tplAll?tpls:tpls.slice(0,9)).map(tplChip).join('')}</div>${tpls.length>9?`<button class="btn ghost block" style="margin-top:8px" data-act="tplAll">${UI.tplAll?'たたむ':'すべて表示（'+tpls.length+'件）'}</button>`:''}`:'<p class="empty">入力画面の「定型にも保存」で、よくある出費を登録できます</p>'}</section>
@@ -898,12 +900,11 @@ function pageTx(){
   const t=todayStr(), total=selTotal(viewIds()), data=monthData(), sm=monthSum(data), f=UI.f;
   const [y,m]=UI.month.split('-').map(Number);
   const lab=f.lab?labById(f.lab):null;
-  return `<div class="top"><span style="display:flex;gap:8px"><button class="pill" data-act="accSheet">👤 ${UI.only?esc(accById(UI.only).name)+'だけ':S.sel.length+' アカウント'}</button>${UI.only?'<button class="pill dark" data-act="onlyOff">✕ 戻す</button>':''}</span><button class="pill" data-act="tab" data-v="more" aria-label="その他">•••</button></div>
+  return `<div class="top"><span style="display:flex;gap:8px"><button class="pill" data-act="accSheet">👤 ${UI.only?esc(accById(UI.only).name)+'だけ':S.sel.length}</button>${UI.only?'<button class="pill dark" data-act="onlyOff">✕ 戻す</button>':''}</span><button class="pill" data-act="tab" data-v="more" aria-label="その他">•••</button></div>
   <div class="hero" style="padding:20px 0 6px"><div class="hl">${UI.only?'このアカウントの残高':'今日の残高'}</div><div class="hn ${total<0?'neg':''}"><span class="yen">¥</span>${total<0?'-':''}${Math.abs(total).toLocaleString('ja-JP')}</div>
     <div class="mnav"><button class="pill dark" data-act="monthPrev" aria-label="前の月">‹</button><span class="pill dark">📅 ${y}年${m}月</span><button class="pill dark" data-act="monthNext" aria-label="次の月">›</button></div></div>
   <div class="card sum"><div><small>入金</small><b>${yen(sm.i)}</b></div><div><small>出金</small><b class="neg">${yen(sm.o)}</b></div><div><small>合計</small><b class="${sm.i-sm.o<0?'neg':''}">${yen(sm.i-sm.o)}</b></div></div>
-  ${UI.month>=t.slice(0,7)?'<p class="hint" style="color:rgba(255,255,255,.75);text-align:center;margin-top:8px">今日より先は、定期の予定を含みます</p>':''}
-  <div class="card" style="padding-top:12px"><div class="fchips"><button class="chip ${UI.showQ?'on':''}" data-act="togQ" aria-label="検索">🔍</button>${gOn()?`<button class="chip" data-act="gsort">↕ ${UI.gasc?'古い順':'新しい順'}</button><button class="chip ${UI.gscope==='all'?'on':''}" data-act="gscope">${UI.gscope==='all'?'全期間':'この月だけ'}</button>`:`<button class="chip" data-act="togAsc">↕ ${UI.asc?'古い順':'新しい順'}</button>`}<button class="chip ${f.type!=='all'?'on':''}" data-act="ftype">${{all:'すべて',in:'入金のみ',out:'出金のみ'}[f.type]} ⌄</button><button class="chip ${f.cat?'on':''}" data-act="fcatSheet">${f.cat?esc(catInfo(f.cat).name):'カテゴリ'} ⌄</button><button class="chip ${f.lab?'on':''}" data-act="flabSheet">${lab?esc(lab.name):'ラベル'} ⌄</button><button class="chip pconly ${UI.grid?'on':''}" data-act="gridTog">▦ 表で編集</button></div>
+  <div class="card" style="padding-top:12px"><div class="fchips"><button class="chip ${UI.showQ?'on':''}" data-act="togQ" aria-label="検索">🔍</button>${gOn()?`<span class="seg2"><button class="${UI.gasc?'on':''}" data-act="gsort" data-v="asc">古い順</button><button class="${UI.gasc?'':'on'}" data-act="gsort" data-v="desc">新しい順</button></span><span class="seg2"><button class="${UI.gscope==='all'?'':'on'}" data-act="gscope" data-v="month">この月</button><button class="${UI.gscope==='all'?'on':''}" data-act="gscope" data-v="all">全期間</button></span>`:`<span class="seg2"><button class="${UI.asc?'on':''}" data-act="togAsc" data-v="asc">古い順</button><button class="${UI.asc?'':'on'}" data-act="togAsc" data-v="desc">新しい順</button></span>`}<span class="seg2">${[['all','すべて'],['in','入金'],['out','出金']].map(([k,l])=>`<button class="${f.type===k?'on':''}" data-act="ftype" data-v="${k}">${l}</button>`).join('')}</span><button class="chip ${f.cat?'on':''}" data-act="fcatSheet">${f.cat?esc(catInfo(f.cat).name):'カテゴリ'} ⌄</button><button class="chip ${f.lab?'on':''}" data-act="flabSheet">${lab?esc(lab.name):'ラベル'} ⌄</button><button class="chip pconly ${UI.grid?'on':''}" data-act="gridTog">▦ 表で編集</button></div>
   ${(UI.showQ||gOn())?`<input class="sbox" id="q" type="search" placeholder="名前・メモ・カテゴリ・ラベルで検索" value="${esc(UI.q)}" aria-label="検索" style="margin-top:0">`:''}
   ${gOn()?`<div id="gwrap">${gridInner()}</div>`:`<div id="txlist">${txListHTML()}</div>`}</div>
   ${UI.month===t.slice(0,7)?'<button class="todaybtn" data-act="goToday">📅 今日</button>':''}`;
@@ -1292,8 +1293,8 @@ const A={
   tab(el){if(el.dataset.v!=='tx')UI.only=null;UI.tab=el.dataset.v;UI.limit=60;render();window.scrollTo(0,0);if(UI.tab==='tx'&&UI.month===todayStr().slice(0,7))setTimeout(()=>A.goToday(),40);},
   fab(){const d=blankDraft('tx');const sel=S.sel.length===1?S.sel[0]:null;if(sel)d.acc=sel;openForm(d);},
   cmode(el){UI.cmode=el.dataset.v;render();}, cunit(el){UI.cunit=el.dataset.v;render();}, gridTog(){UI.grid=!UI.grid;UI.pick=new Set();render();},
-  gscope(){UI.gscope=UI.gscope==='all'?'month':'all';UI.glimit=200;render();},
-  gsort(){UI.gasc=!UI.gasc;render();},
+  gscope(el){UI.gscope=el.dataset.v;UI.glimit=200;render();},
+  gsort(el){UI.gasc=el.dataset.v==='asc';render();},
   gmore(){UI.glimit=(UI.glimit||200)+200;render();},
   pick(el,e){
     const id=el.dataset.id, ids=UI._gids||[], on=el.checked;
@@ -1328,8 +1329,8 @@ const A={
   syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncOff(){syncDisconnect();},
   monthPrev(){UI.month=shiftMonth(UI.month,-1);render();window.scrollTo(0,0);}, monthNext(){UI.month=shiftMonth(UI.month,1);render();window.scrollTo(0,0);},
   togQ(){UI.showQ=!UI.showQ;if(!UI.showQ)UI.q='';render();if(UI.showQ)setTimeout(()=>{const i=$('#q');if(i)i.focus();},30);},
-  togAsc(){UI.asc=!UI.asc;render();},
-  ftype(){UI.f.type={all:'in',in:'out',out:'all'}[UI.f.type];render();},
+  togAsc(el){UI.asc=el.dataset.v==='asc';render();},
+  ftype(el){UI.f.type=el.dataset.v;render();},
   fcatSheet(){openSheet('fcat');}, flabSheet(){openSheet('flab');},
   fcatPick(el){UI.f.cat=el.dataset.id||null;stack.pop();commit();}, flabPick(el){UI.f.lab=el.dataset.id||null;stack.pop();commit();},
   goToday(){const t=todayStr();let el=document.getElementById('day-'+t);if(!el)el=[...document.querySelectorAll('.dayh')].find(e=>e.id>'day-'+t);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center',behavior:'smooth'});},
