@@ -448,7 +448,47 @@ function materialize(st,today){
     }
     r.lastGen=today;
   }
+  added+=sweepRun(st,today);
   return added;
+}
+/* 毎月1日の自動集約：対象外を除く全アカウントの残高を、集約先へ転送してゼロにする */
+function sweepDefaults(st){
+  const to=st.accounts.find(a=>a.name.includes('臨時出費')), skip=st.accounts.filter(a=>a.name.includes('ふるさと')).map(a=>a.id);
+  return {to:to?to.id:null,skip};
+}
+function sweepRun(st,today){
+  const c=st.sweep; if(!c||!c.on||!c.to||!c.last) return 0;
+  const to=st.accounts.find(a=>a.id===c.to); if(!to) return 0;
+  const skip=new Set(c.skip||[]); let added=0, guard=0;
+  while(guard++<240){
+    const m=shiftMonth(c.last,1), d=m+'-01'; if(d>today) break;
+    for(const a of st.accounts){
+      if(a.id===to.id||skip.has(a.id)) continue;
+      const k='sw-'+m+'-'+a.id; if(st.txs.some(t=>t.id===k)) continue;
+      let bal=0; for(const t of st.txs) if(t.acc===a.id&&t.paid&&t.date<d) bal+=t.amount;
+      bal=Math.round(bal*100)/100; if(Math.abs(bal)<0.5) continue;
+      const cx=xferCatIn(st), now=Date.now(), xid='swx-'+m+'-'+a.id, memo='月初の自動集約';
+      st.txs.push({id:k,ts:now,acc:a.id,amount:-bal,name:'転送先: '+to.name,cat:cx,sub:null,date:d,paid:true,labels:[],memo,xfer:to.id,xid});
+      st.txs.push({id:k+'-t',ts:now+1,acc:to.id,amount:bal,name:'転送元: '+a.name,cat:cx,sub:null,date:d,paid:true,labels:[],memo,xfer:a.id,xid});
+      added+=2;
+    }
+    c.last=m;
+  }
+  return added;
+}
+function swSheet(){
+  const c=S.sweep||{}, on=!!c.on, def=sweepDefaults(S), skip=new Set(c.skip||[]);
+  const next=on&&c.last?shiftMonth(c.last,1)+'-01':'';
+  const nm=id=>{const a=accById(id);return a?a.name:'未設定';};
+  return `<div class="sheet tall"><div class="sh"><h3>月初の自動集約</h3><div class="sub">${on?'オン ・ 次回 '+next:'オフ'}</div></div><div class="sb">
+  <p class="hint">毎月1日に、対象のアカウントの残高を「集約先」へ転送して、各アカウントをゼロにします（逆の転送を自動で記録）。アプリを開いたときに実行され、開かなかった月は、次に開いたときにまとめて処理します。</p>
+  <div class="row"><div class="rb">自動集約<small class="k">${on?'毎月1日に実行します':'オフ（何もしません）'}</small></div><button class="tog ${on?'on':''}" data-act="swToggle" role="switch" aria-checked="${on}" aria-label="自動集約"></button></div>
+  <div class="dh">集約先</div>
+  <select class="sbox" data-sw="to" aria-label="集約先のアカウント"><option value="">選んでください</option>${S.accounts.map(a=>`<option value="${a.id}" ${c.to===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select>
+  <div class="dh">集約しないアカウント</div>
+  ${S.accounts.filter(a=>a.id!==c.to).map(a=>`<button class="li" data-act="swSkip" data-id="${a.id}"><span class="mid"><b>${esc(a.name)}</b></span><span class="tog ${skip.has(a.id)?'on':''}" style="display:block" aria-hidden="true"></span></button>`).join('')}
+  <p class="hint" style="margin-top:8px">オンのアカウントは集約しません。</p>
+  </div><div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
 }
 function ruleText(r){
   const n=Number(r.interval)||1;
@@ -965,6 +1005,7 @@ function pageMore(){
   return `<div class="pagehead"><h1>その他</h1></div><section class="card menu">
   ${it('accSheet','👤','アカウント（費目）','追加・編集・初期残高')}
   ${it('catSheet','🗂️','カテゴリ・ラベル','2階層のカテゴリと自由なラベル')}
+  ${it('swOpen','🔁','月初の自動集約',(S.sweep&&S.sweep.on)?'オン ・ 毎月1日にまとめて転送':'オフ ・ 毎月1日に残高を1つの口座へ')}
   ${it('syncSheet','☁️','クラウド同期（スプレッドシート）',syncSub())}
   ${it('dataSheet','💾','データの書き出し・読み込み','バックアップ、他の端末への移行')}
   ${it('pendSheet','✅','確認待ちの予定','定期記録の確定')}
@@ -1219,7 +1260,7 @@ function syncInfoSheet(){
   <div class="dh">トークン</div><textarea class="ta" id="si-tok" readonly rows="2" aria-label="トークン">${esc(SYNC?SYNC.token:'')}</textarea><button class="btn ghost block" style="margin-top:8px" data-act="copyTa" data-t="si-tok">トークンをコピー</button></div>
   <div class="sf"><button class="btn cancel" data-act="cancel">閉じる</button></div></div>`;
 }
-const SHEETS={syncInfo:syncInfoSheet,mcPreview:mcPreviewSheet,sync:syncSheet,fcat:fcatSheet,flab:flabSheet,mbPreview:mbPreviewSheet,form:formSheet,repeat:repeatSheet,cat:catSheet,pickAcc:pickAccSheet,acc:accSheet,accForm:accFormSheet,period:periodSheet,pend:pendSheet,catManage:catManageSheet,data:dataSheet};
+const SHEETS={sweep:swSheet,syncInfo:syncInfoSheet,mcPreview:mcPreviewSheet,sync:syncSheet,fcat:fcatSheet,flab:flabSheet,mbPreview:mbPreviewSheet,form:formSheet,repeat:repeatSheet,cat:catSheet,pickAcc:pickAccSheet,acc:accSheet,accForm:accFormSheet,period:periodSheet,pend:pendSheet,catManage:catManageSheet,data:dataSheet};
 
 /* ---------- ダイアログ・トースト ---------- */
 function ask(title,val,opt){
@@ -1262,6 +1303,7 @@ function ruleFromDraft(D,signed){
     start:R.start,end:R.end||null,auto:!!R.auto,lastGen:D.lastGen||null,sample:!!D.sample};
 }
 function upsert(arr,o){const i=arr.findIndex(x=>x.id===o.id);if(i>=0)arr[i]=o;else arr.push(o);}
+function xferCatIn(st){const keep=S;S=st;try{return xferCat();}finally{S=keep;}}
 function xferCat(){
   let c=S.categories.find(x=>x.name==='転送');
   if(!c){c={id:uid(),name:'転送',icon:'🔁',color:'#7a8bb0',subs:[]};S.categories.push(c);}
@@ -1379,7 +1421,18 @@ const A={
   anak(el){UI.ana=el.dataset.v;render();}, tgk(el){UI.tg=el.dataset.v;render();}, tn(el){const v=el.dataset.v;UI.tn=/^\d+$/.test(v)?+v:v;render();}, tyear(el){const cy=+todayStr().slice(0,4);UI.ty=Math.min(cy,(UI.ty||cy)+ +el.dataset.v);render();},
   tpin(){const p=pinKeys(),i=p.indexOf(UI.tg);if(i>=0)p.splice(i,1);else p.push(UI.tg);S.trendPins=p;save();render();},
   more(){UI.limit+=60;render();},
-  syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncDiag(){syncDiag();}, syncInfo(){openSheet('syncInfo');}, async copyTa(el){const ta=$('#'+el.dataset.t);try{await navigator.clipboard.writeText(ta.value);toast('コピーしました');}catch(e){ta.select();toast('選択しました。長押しでコピーしてね');}}, syncOff(){syncDisconnect();},
+  syncSheet(){openSheet('sync');}, syncSave(){syncConnect();}, syncNow(){syncNow(true);}, syncDiag(){syncDiag();}, syncInfo(){openSheet('syncInfo');},
+  swOpen(){openSheet('sweep',true);},
+  async swToggle(){
+    const c=S.sweep||(S.sweep={on:false,to:null,skip:[],last:null});
+    if(!c.on){
+      if(!c.to){const d=sweepDefaults(S);c.to=d.to;if(!(c.skip&&c.skip.length))c.skip=d.skip;}
+      if(!c.to){toast('先に集約先のアカウントを選んでね');return;}
+      c.on=true; c.last=todayStr().slice(0,7);
+    } else c.on=false;
+    commit();
+  },
+  swSkip(el){const c=S.sweep||(S.sweep={on:false,to:null,skip:[],last:null});const id=el.dataset.id,k=c.skip||(c.skip=[]);const i=k.indexOf(id);i>=0?k.splice(i,1):k.push(id);commit();}, async copyTa(el){const ta=$('#'+el.dataset.t);try{await navigator.clipboard.writeText(ta.value);toast('コピーしました');}catch(e){ta.select();toast('選択しました。長押しでコピーしてね');}}, syncOff(){syncDisconnect();},
   monthPrev(){UI.month=shiftMonth(UI.month,-1);render();window.scrollTo(0,0);}, monthNext(){UI.month=shiftMonth(UI.month,1);render();window.scrollTo(0,0);},
   togQ(){UI.showQ=!UI.showQ;if(!UI.showQ)UI.q='';render();if(UI.showQ)setTimeout(()=>{const i=$('#q');if(i)i.focus();},30);},
   togAsc(el){UI.asc=el.dataset.v==='asc';render();},
@@ -1559,6 +1612,7 @@ document.addEventListener('change',e=>{
   if(el.id==='mbfile'&&el.files&&el.files[0]){const f=el.files[0];el.value='';withBusy('ファイルを読み込み中…',async()=>mbPrepare(await readFileText(f))).catch(()=>notice('ファイルを読み込めませんでした。'));return;}
   if(el.dataset.tg){UI.tg=el.value;render();return;}
   if(el.dataset.per){UI.period=el.value;render();return;}
+  if(el.dataset.sw==='to'){const c=S.sweep||(S.sweep={on:false,to:null,skip:[],last:null});c.to=el.value||null;if(!c.to)c.on=false;if(c.skip)c.skip=c.skip.filter(x=>x!==c.to);commit();return;}
   if(el.dataset.mcfrom!==undefined){MCI.from=el.value;renderSheets();return;}
   if(el.dataset.g){gridEdit(el);return;}
   if(el.dataset.bulk){bulkApply(el);return;}
